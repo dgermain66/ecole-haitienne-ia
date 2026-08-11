@@ -1,0 +1,848 @@
+// ===================================================================
+// ÉCOLE HAÏTIENNE IA — Schéma de base de données
+// Conçu pour évoluer de 100 à 100 000+ élèves
+// ===================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ===================================================================
+// 1. AUTHENTIFICATION & UTILISATEURS
+// ===================================================================
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  firstName     String
+  lastName     String
+  phone         String?
+  preferredLang String   @default("fr") // fr | ht | en
+  role          UserRole @default(STUDENT)
+  status        UserStatus @default(ACTIVE)
+  avatarUrl     String?
+  lastLoginAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Profile links (1-1)
+  student       Student?
+  parent        Parent?
+  teacher       Teacher?
+  admin         Admin?
+
+  // Activity
+  notifications Notification[]
+  messagesSent  Message[]       @relation("SenderMessages")
+  messagesRecv  Message[]       @relation("RecipientMessages")
+  aiSessions    AISession[]
+  auditLogs     AuditLog[]
+  activityLogs  ActivityLog[]
+
+  @@index([role, status])
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  DIRECTOR
+  TEACHER
+  PARENT
+  STUDENT
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
+  ARCHIVED
+}
+
+// ===================================================================
+// 2. PROFILES PAR RÔLE
+// ===================================================================
+
+model Student {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  matricule       String   @unique // numéro d'élève officiel si applicable
+  birthDate       DateTime?
+  gender          String?  // M | F
+  address         String?
+  schoolId        String?
+  school          School?  @relation(fields: [schoolId], references: [id])
+  classId        String?
+  class           Class?   @relation(fields: [classId], references: [id])
+  levelId         String?
+  level           Level?   @relation(fields: [levelId], references: [id])
+  enrolledAt      DateTime @default(now())
+  parentIds       String   @default("[]") // JSON array of parent IDs
+  
+  // Academic
+  examAttempts    ExamAttempt[]
+  studentAnswers  StudentAnswer[]
+  progress        Progress[]
+  grades          Grade[]
+  attendance      Attendance[]
+  badges          StudentBadge[]
+  bulletins       Bulletin[]
+  aiTutorSessionsCount Int @default(0)
+  quizAttempts    QuizAttempt[]
+
+  @@index([schoolId, classId])
+}
+
+model Parent {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentIds  String   @default("[]") // JSON array of student IDs
+  relation    String?  // père, mère, tuteur...
+  occupation  String?
+  createdAt   DateTime @default(now())
+}
+
+model Teacher {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeCode String?
+  subjectIds     String   @default("[]") // JSON array
+  qualifications String?
+  hiredAt     DateTime  @default(now())
+  
+  // Classes/subjects assigned
+  assignments TeacherAssignment[]
+  coursesAuthored Lesson[]
+  questionsValidated Question[] @relation("TeacherValidatedQuestions")
+
+  @@index([userId])
+}
+
+model TeacherAssignment {
+  id         String  @id @default(cuid())
+  teacherId  String
+  teacher    Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  classId    String?
+  class      Class?   @relation(fields: [classId], references: [id])
+  subjectId  String
+  subject    Subject @relation(fields: [subjectId], references: [id])
+  schoolYear String?
+  
+  @@unique([teacherId, classId, subjectId, schoolYear])
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schoolId  String?
+  school    School?  @relation(fields: [schoolId], references: [id])
+  level     String   @default("admin") // super_admin, admin, director
+  permissions   String   @default("[]") // JSON array
+}
+
+// ===================================================================
+// 3. ÉCOLE, CLASSE, NIVEAUX, MATIÈRES
+// ===================================================================
+
+model School {
+  id        String   @id @default(cuid())
+  name      String
+  code      String   @unique
+  address   String?
+  phone     String?
+  email     String?
+  directorName String?
+  logoUrl   String?
+  isPrivate Boolean  @default(false)
+  createdAt DateTime @default(now())
+  
+  students Student[]
+  admins    Admin[]
+  classes   Class[]
+}
+
+model Level {
+  id        String  @id @default(cuid())
+  code      String  @unique // 1AF, 2AF, ..., 9AF, NS1, NS2, NS3, NS4, PHILO
+  name      String  // "1re Année Fondamentale"
+  nameKreyol String?
+  cycle     String  // FONDAMENTAL, SECONDaire, PHILO
+  order     Int     // 1, 2, 3, ..., 13, 14
+  description String?
+  
+  subjects  Subject[]
+  students  Student[]
+  classes   Class[]
+  curriculums Curriculum[]
+  exams     Exam[]
+}
+
+model Subject {
+  id          String   @id @default(cuid())
+  code        String   @unique // MATH, FR, KRE, HIST, GEO, PHILO, etc.
+  name         String
+  nameKreyol  String?
+  description String?
+  iconUrl     String?
+  color       String?  // pour l'UI
+  
+  levels       Level[]
+  curriculums  Curriculum[]
+  questions    Question[]
+  exams        Exam[]
+  aiTeacherId  String?  @unique
+  aiTeacher    AITeacher? @relation("SubjectAITeacher", fields: [aiTeacherId], references: [id])
+  assignments TeacherAssignment[]
+}
+
+model Class {
+  id        String   @id @default(cuid())
+  name      String   // "1re AF - Section A"
+  levelId  String
+  level     Level    @relation(fields: [levelId], references: [id])
+  schoolId  String?
+  school    School?  @relation(fields: [schoolId], references: [id])
+  schoolYear String?
+  capacity  Int      @default(40)
+  
+  students       Student[]
+  teachers       TeacherAssignment[]
+  examSchedules  ExamSchedule[]
+}
+
+// ===================================================================
+// 4. CURRICULUM (Programme pédagogique)
+// ===================================================================
+
+model Curriculum {
+  id         String   @id @default(cuid())
+  levelId    String
+  level      Level    @relation(fields: [levelId], references: [id])
+  subjectId  String
+  subject    Subject  @relation(fields: [subjectId], references: [id])
+  version    String   @default("v1")
+  isOfficial Boolean  @default(false)
+  sourceRef  String?  // référence document MENFP
+  year       String?  // année scolaire concernée
+  status     String   @default("draft") // draft, published, archived
+  units      Unit[]
+  
+  @@unique([levelId, subjectId, version])
+}
+
+model Unit {
+  id           String   @id @default(cuid())
+  curriculumId String
+  curriculum   Curriculum @relation(fields: [curriculumId], references: [id], onDelete: Cascade)
+  title        String
+  titleKreyol  String?
+  order        Int
+  description  String?
+  estimatedHours Float?
+  chapters     Chapter[]
+}
+
+model Chapter {
+  id          String   @id @default(cuid())
+  unitId      String
+  unit        Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  title       String
+  titleKreyol String?
+  order       Int
+  description String?
+  lessons     Lesson[]
+  competencies Competency[]
+}
+
+model Lesson {
+  id          String   @id @default(cuid())
+  chapterId   String
+  chapter     Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  title       String
+  titleKreyol String?
+  slug        String   @unique
+  order       Int
+  objectives   String   // JSON array
+  competencies String  // JSON array of competency ids
+  content     String   // Markdown content
+  contentKreyol String?
+  examples    String?  // JSON array
+  estimatedMinutes Int?
+  difficulty  String   @default("facile") // tres_facile, facile, moyen, difficile, tres_difficile, examen
+  status      String   @default("draft")
+  authorId    String?
+  author      Teacher? @relation(fields: [authorId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  exercises   Exercise[]
+  questions   Question[]
+  progress    Progress[]
+  
+  @@index([chapterId, order])
+}
+
+// ===================================================================
+// 5. COMPÉTENCES
+// ===================================================================
+
+model Competency {
+  id          String   @id @default(cuid())
+  code         String   @unique
+  description String
+  taxonomyLevel String @default("connaissance") // connaissance, comprehension, application, analyse, evaluation, creation
+  chapterId   String?
+  chapter     Chapter? @relation(fields: [chapterId], references: [id])
+  
+  questions   Question[]
+  progress    Progress[]
+}
+
+// ===================================================================
+// 6. BANQUE DE QUESTIONS
+// ===================================================================
+
+model Question {
+  id            String   @id @default(cuid())
+  code          String   @unique // ex: MATH-1AF-U1-C1-Q001
+  levelId       String?
+  subjectId     String
+  subject       Subject  @relation(fields: [subjectId], references: [id])
+  unitId        String?
+  chapterId     String?
+  lessonId      String?
+  lesson        Lesson?  @relation(fields: [lessonId], references: [id])
+  competencyId  String?
+  competency    Competency? @relation(fields: [competencyId], references: [id])
+  
+  type          QuestionType
+  difficulty    String   @default("facile")
+  taxonomyLevel String?
+  
+  // Contenu
+  prompt        String   // énoncé
+  promptKreyol  String?
+  context       String?  // texte pour analyse, table, etc.
+  attachmentUrl String?
+  
+  // Réponses
+  options       String?  // JSON array of choices (QCM)
+  correctAnswer String?  // bonne réponse (pour QCM/VRAI_FAUX/court)
+  acceptableAnswers String? // JSON array (réponse courte)
+  rubric        String?  // grille de notation pour dissertation/rédaction
+  
+  // Méta
+  explanation   String?  // explication de la réponse
+  points        Float    @default(1)
+  estimatedSeconds Int?
+  language      String   @default("fr")
+  
+  // Source & traçabilité
+  sourceId      String?
+  source        QuestionSource? @relation(fields: [sourceId], references: [id])
+  isOfficial    Boolean  @default(false)
+  
+  // Validation
+  status        QuestionStatus @default(DRAFT)
+  validatedById String?
+  validatedBy   Teacher? @relation("TeacherValidatedQuestions", fields: [validatedById], references: [id])
+  validatedAt   DateTime?
+  validationNotes String?
+  
+  // Meta
+  tags          String   @default("[]") // JSON array
+  timesUsed     Int      @default(0)
+  successRate   Float?
+  
+  // Relations
+  examQuestions ExamQuestion[]
+  studentAnswers StudentAnswer[]
+  exercises     Exercise[]
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  @@index([subjectId, levelId, difficulty, status])
+}
+
+enum QuestionType {
+  QCM
+  VRAI_FAUX
+  REPONSE_COURTE
+  CALCUL
+  PROBLEME
+  REDACTION
+  DISSERTATION
+  ANALYSE_TEXTE
+  ASSOCIATION
+  CLASSEMENT
+  QUESTION_OUVERTE
+  RAISONNEMENT
+  ETUDE_CAS
+}
+
+enum QuestionStatus {
+  DRAFT
+  PENDING_REVIEW
+  VALIDATED
+  REJECTED
+  ARCHIVED
+}
+
+model QuestionSource {
+  id          String  @id @default(cuid())
+  title       String
+  organization String?
+  year        String?
+  url         String?
+  accessedAt  DateTime?
+  isOfficial  Boolean @default(false)
+  licenseNote String?
+  
+  questions   Question[]
+}
+
+// ===================================================================
+// 7. EXERCICES & QUIZ (pratique, sans chronomètre strict)
+// ===================================================================
+
+model Exercise {
+  id          String   @id @default(cuid())
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  title       String
+  type        String   @default("practice") // practice, guided, independent
+  difficulty  String   @default("facile")
+  instructions String?
+  estimatedMinutes Int?
+  questionIds String   @default("[]") // JSON array
+  questions   Question[]
+  
+  createdAt   DateTime @default(now())
+}
+
+model Quiz {
+  id          String   @id @default(cuid())
+  title       String
+  levelId     String?
+  subjectId   String?
+  chapterId   String?
+  lessonId    String?
+  description String?
+  questionIds String   @default("[]") // JSON array
+  durationMin Int      @default(15)
+  passingScore Float   @default(50)
+  
+  attempts    QuizAttempt[]
+  createdAt   DateTime @default(now())
+}
+
+model QuizAttempt {
+  id          String   @id @default(cuid())
+  quizId      String
+  quiz        Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers     String   @default("[]") // JSON array
+  score       Float?
+  startedAt   DateTime @default(now())
+  submittedAt DateTime?
+  durationSec Int?
+}
+
+// ===================================================================
+// 8. EXAMENS
+// ===================================================================
+
+model Exam {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  title        String
+  description  String?
+  
+  levelId      String?
+  level        Level?   @relation(fields: [levelId], references: [id])
+  subjectId    String
+  subject      Subject  @relation(fields: [subjectId], references: [id])
+  unitIds     String   @default("[]") // JSON array
+  
+  examType     ExamType
+  mode         ExamMode @default(TUTOR)
+  
+  durationMin  Int      @default(120)
+  totalPoints  Float    @default(100)
+  passingScore Float    @default(50)
+  
+  questionDistribution String? // JSON: {difficulty: count, type: count}
+  
+  // Méta
+  schoolYear   String?
+  trimester    String?
+  status       String   @default("draft") // draft, published, archived
+  
+  questions    ExamQuestion[]
+  attempts     ExamAttempt[]
+  schedules   ExamSchedule[]
+  
+  createdBy    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  @@index([subjectId, levelId, examType])
+}
+
+enum ExamType {
+  LECON
+  CHAPITRE
+  TRIMESTRIEL
+  SEMESTRIEL
+  ANNUEL
+  PASSAGE
+  RATTRAPAGE
+  BLANC
+  SIMULATION_OFFICIEL
+  DISSERTATION
+}
+
+enum ExamMode {
+  TUTOR      // aide disponible
+  STRICT     // pas d'aide, chronomètre, verrouillé
+  PRATIQUE   // mode libre
+}
+
+model ExamQuestion {
+  id          String   @id @default(cuid())
+  examId      String
+  exam        Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  questionId  String
+  question    Question @relation(fields: [questionId], references: [id])
+  order       Int
+  points      Float
+  section     String? // partie de l'examen
+  
+  @@unique([examId, questionId])
+}
+
+model ExamSchedule {
+  id          String   @id @default(cuid())
+  examId      String
+  exam        Exam     @relation(fields: [examId], references: [id])
+  classId     String?
+  class       Class?   @relation(fields: [classId], references: [id])
+  scheduledAt DateTime
+  durationMin Int?
+  isProctored Boolean @default(false)
+  location    String?
+}
+
+model ExamAttempt {
+  id          String   @id @default(cuid())
+  examId      String
+  exam        Exam     @relation(fields: [examId], references: [id])
+  studentId   String
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  startedAt   DateTime @default(now())
+  submittedAt DateTime?
+  durationSec Int?
+  
+  status      AttemptStatus @default(IN_PROGRESS)
+  
+  answers     StudentAnswer[]
+  
+  score       Float?
+  maxScore    Float?
+  percentage  Float?
+  passed      Boolean?
+  
+  // Correction IA
+  aiAnalysis  String? // JSON détaillé
+  strengths   String?
+  weaknesses  String?
+  revisionPlan String?
+  
+  // Mode
+  mode        ExamMode @default(TUTOR)
+  
+  @@index([examId, studentId, status])
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  GRADED
+  APPEALED
+  ARCHIVED
+}
+
+model StudentAnswer {
+  id          String   @id @default(cuid())
+  attemptId   String
+  attempt     ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId  String
+  question    Question @relation(fields: [questionId], references: [id])
+  studentId   String
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  answer      String?  // réponse choisie ou saisie
+  isCorrect   Boolean?
+  pointsAwarded Float?
+  feedback    String?
+  timeSpentSec Int?
+  
+  createdAt   DateTime @default(now())
+}
+
+// ===================================================================
+// 9. PROGRESSION, NOTES, PRÉSENCE
+// ===================================================================
+
+model Progress {
+  id          String   @id @default(cuid())
+  studentId   String
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lessonId    String?
+  lesson      Lesson?  @relation(fields: [lessonId], references: [id])
+  competencyId String?
+  competency  Competency? @relation(fields: [competencyId], references: [id])
+  subjectId   String?
+  
+  status      String   @default("not_started") // not_started, in_progress, completed, mastered
+  percentage  Float    @default(0)
+  masteryLevel Float?
+  
+  timeSpentMin Int?
+  lastAccessedAt DateTime?
+  completedAt  DateTime?
+  
+  @@unique([studentId, lessonId, competencyId])
+}
+
+model Grade {
+  id          String   @id @default(cuid())
+  studentId   String
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId   String
+  levelId     String?
+  classId     String?
+  
+  periodType  String   // trimestre, semestre, annuel
+  periodLabel String?  // "Trimestre 1 2025-2026"
+  score       Float
+  maxScore    Float    @default(20)
+  weight      Float    @default(1)
+  
+  examAttemptId String?
+  
+  appreciation String?
+  createdAt   DateTime @default(now())
+}
+
+model Attendance {
+  id          String   @id @default(cuid())
+  studentId   String
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date        DateTime
+  status      String   // present, absent, late, excused
+  subjectId   String?
+  notes       String?
+  recordedAt  DateTime @default(now())
+}
+
+// ===================================================================
+// 10. PROFESSEURS IA (architecture modulaire)
+// ===================================================================
+
+model AITeacher {
+  id          String   @id @default(cuid())
+  code        String   @unique // AI_MATH, AI_FR, AI_KRE, AI_HIST, AI_GEO, AI_PHILO...
+  name         String
+  nameKreyol  String?
+  subjectId   String?  @unique
+  subject     Subject? @relation("SubjectAITeacher")
+  
+  // Personnalité pédagogique
+  persona     String   // description de personnalité
+  systemPrompt String  // prompt système complet
+  systemPromptKreyol String?
+  
+  // Configuration LLM
+  model       String   @default("glm-4.6")
+  temperature Float    @default(0.7)
+  maxTokens   Int      @default(1500)
+  
+  // Capacités
+  capabilities String   @default("[]") // JSON array: explain, generate_questions, grade, evaluate_essay, etc.
+  languages   String   @default("[\"fr\",\"ht\"]")  // JSON array of language codes
+  
+  // RAG
+  ragCollection String? // ID de collection vectorielle si applicable
+  
+  // Affichage
+  avatarUrl   String?
+  color       String?
+  tagline    String?
+  
+  sessions    AISession[]
+  isActive    Boolean  @default(true)
+  
+  createdAt   DateTime @default(now())
+}
+
+model AISession {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  aiTeacherId String
+  aiTeacher   AITeacher @relation(fields: [aiTeacherId], references: [id])
+  
+  // Contexte pédagogique
+  contextType String?  // lesson, exam_review, free_chat, dissertation
+  contextRef  String?  // ID de la leçon/examen/sujet
+  
+  messages    String   // JSON array of {role, content, timestamp}
+  messageCount Int     @default(0)
+  
+  // Mode
+  mode        String   @default("tutor") // tutor | strict | practice
+  
+  startedAt   DateTime @default(now())
+  lastActivityAt DateTime?
+  endedAt     DateTime?
+  
+  // Token usage
+  totalTokens Int      @default(0)
+}
+
+// ===================================================================
+// 11. NOTIFICATIONS & MESSAGES
+// ===================================================================
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String   // info, success, warning, error
+  title       String
+  message     String
+  link        String?
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Message {
+  id          String   @id @default(cuid())
+  senderId    String
+  sender      User     @relation("SenderMessages", fields: [senderId], references: [id])
+  recipientId String
+  recipient   User     @relation("RecipientMessages", fields: [recipientId], references: [id])
+  subject     String?
+  body        String
+  attachments String   @default("[]") // JSON array
+  isRead      Boolean  @default(false)
+  sentAt      DateTime @default(now())
+  readAt      DateTime?
+}
+
+// ===================================================================
+// 12. BULLETINS, BADGES & RAPPORTS
+// ===================================================================
+
+model Bulletin {
+  id          String   @id @default(cuid())
+  studentId   String
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  periodType  String   // trimestriel, semestriel, annuel
+  periodLabel String
+  schoolYear  String
+  
+  // Contenu (JSON structuré)
+  gradesBySubject String @default("[]") // JSON: [{subject, grade, max, appreciation, teacher}]
+  average     Float?
+  classRank   Int?
+  classSize   Int?
+  absences   Int?
+  overallAppreciation String?
+  nextSteps   String?
+  
+  // Status
+  status      String   @default("draft") // draft, published
+  pdfUrl      String?
+  generatedAt DateTime @default(now())
+  publishedAt DateTime?
+}
+
+model Badge {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  description String?
+  iconUrl     String?
+  criteria    String   @default("{}") // JSON
+  points      Int      @default(0)
+  
+  studentBadges StudentBadge[]
+}
+
+model StudentBadge {
+  id          String   @id @default(cuid())
+  studentId   String
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  badgeId     String
+  badge       Badge   @relation(fields: [badgeId], references: [id])
+  earnedAt    DateTime @default(now())
+  
+  @@unique([studentId, badgeId])
+}
+
+// ===================================================================
+// 13. AUDIT & ACTIVITÉ (sécurité & traçabilité)
+// ===================================================================
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  action      String
+  resource    String
+  resourceId  String?
+  ip          String?
+  userAgent   String?
+  metadata    String   @default("{}") // JSON
+  timestamp   DateTime @default(now())
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  type        String   // login, lesson_viewed, exam_started, exam_submitted...
+  metadata    String   @default("{}") // JSON
+  timestamp   DateTime @default(now())
+  
+  @@index([userId, type, timestamp])
+}
+
+// ===================================================================
+// 14. PARAMÈTRES SYSTÈME
+// ===================================================================
+
+model SystemSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  category    String   // general, grading, ai, payment...
+  description String?
+  isPublic    Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}
