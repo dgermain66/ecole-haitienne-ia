@@ -120,3 +120,81 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* =====================================================================
+   PRINT STYLES — Bulletin scolaire (PDF)
+   ===================================================================== */
+@media print {
+  /* Hide everything except the bulletin */
+  body * {
+    visibility: hidden;
+  }
+  .print\:hidden {
+    display: none !important;
+  }
+  /* Show bulletin and its parents */
+  .print\:shadow-none, .print\:shadow-none * {
+    visibility: visible;
+  }
+  .print\:shadow-none {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  /* Force background colors to print */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  /* Page size */
+  @page {
+    size: A4;
+    margin: 1cm;
+  }
+}
+
+/* =====================================================================
+   SCROLLBAR STYLING
+   ===================================================================== */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: oklch(0.85 0 0);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.7 0 0);
+}
+
+/* =====================================================================
+   PROSE OVERRIDES (Markdown rendering)
+   ===================================================================== */
+.prose {
+  max-width: none;
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.prose th, .prose td {
+  border: 1px solid oklch(0.85 0 0);
+  padding: 0.5rem 0.75rem;
+}
+.prose th {
+  background: oklch(0.97 0 0);
+  font-weight: 600;
+}
+.prose code {
+  background: oklch(0.97 0 0);
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+}

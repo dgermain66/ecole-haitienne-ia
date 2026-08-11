@@ -8,89 +8,102 @@ import {
   ExamListView, ExamView, PhilosophyAcademyView, PlacementTestView, ProfileView,
 } from '@/components/student-views'
 import {
-  ParentDashboard, TeacherDashboard, AdminDashboard,
-  PlacementTestFullView, BulletinView,
-} from '@/components/extra-views'
+  ParentDashboard, TeacherDashboard, AdminDashboard, BulletinView, InstallView,
+} from '@/components/role-views'
 
 export default function Home() {
-  const { user, view, setUser, setView } = useAppStore()
+  const { user, view, setUser } = useAppStore()
 
-  // Check session on mount
   useEffect(() => {
     apiFetch('/api/auth/me').then((data) => {
       if (data.user) setUser(data.user)
     }).catch(() => {})
   }, [])
 
-  // Auto-redirect to dashboard by role if logged in and on home/login
   useEffect(() => {
     if (user && (view === 'login' || view === 'register')) {
-      const targetView = user.role === 'PARENT' ? 'parent_dashboard' :
-                         user.role === 'TEACHER' ? 'teacher_dashboard' :
-                         (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') ? 'admin_dashboard' :
+      // Redirect based on role
+      const role = user.role
+      const targetView = role === 'PARENT' ? 'parent_dashboard' :
+                         role === 'TEACHER' ? 'teacher_dashboard' :
+                         role === 'ADMIN' || role === 'SUPER_ADMIN' ? 'admin_dashboard' :
                          'student_dashboard'
-      setView(targetView)
+      useAppStore.getState().setView(targetView)
     }
-  }, [user, view, setView])
+  }, [user, view])
+
+  // Public views (no auth needed)
+  if (view === 'home') {
+    return <Shell><HomePage /></Shell>
+  }
+  if (view === 'login') {
+    return <Shell><LoginPage /></Shell>
+  }
+  if (view === 'register') {
+    return <Shell><RegisterPage /></Shell>
+  }
+  if (view === 'philosophy_academy') {
+    return <Shell><PhilosophyAcademyView /></Shell>
+  }
+  if (view === 'courses') {
+    return <Shell><CoursesView /></Shell>
+  }
+  if (view === 'placement_test') {
+    return <Shell><PlacementTestView /></Shell>
+  }
+  if (view === 'install') {
+    return <Shell><InstallView /></Shell>
+  }
+
+  // Authenticated views
+  if (!user) {
+    return <Shell><LoginPage /></Shell>
+  }
 
   let content: React.ReactNode = null
   switch (view) {
-    case 'home':
-      content = <HomePage />
-      break
-    case 'login':
-      content = <LoginPage />
-      break
-    case 'register':
-      content = <RegisterPage />
-      break
     case 'student_dashboard':
-      content = user ? <StudentDashboard /> : <LoginPage />
+      content = <StudentDashboard />
       break
     case 'parent_dashboard':
-      content = user ? <ParentDashboard /> : <LoginPage />
+      content = <ParentDashboard />
       break
     case 'teacher_dashboard':
-      content = user ? <TeacherDashboard /> : <LoginPage />
+      content = <TeacherDashboard />
       break
     case 'admin_dashboard':
-      content = user ? <AdminDashboard /> : <LoginPage />
-      break
-    case 'courses':
-      content = <CoursesView />
+      content = <AdminDashboard />
       break
     case 'lesson_view':
       content = <LessonView />
       break
     case 'ai_tutor':
-      content = user ? <AITutorView /> : <LoginPage />
+      content = <AITutorView />
       break
     case 'exam_list':
-      content = user ? <ExamListView /> : <LoginPage />
+      content = <ExamListView />
       break
     case 'exam_view':
-      content = user ? <ExamView /> : <LoginPage />
-      break
-    case 'philosophy_academy':
-      content = <PhilosophyAcademyView />
-      break
-    case 'placement_test':
-      content = user ? <PlacementTestFullView /> : <LoginPage />
+      content = <ExamView />
       break
     case 'bulletin':
-      content = user ? <BulletinView /> : <LoginPage />
+      content = <BulletinView />
       break
     case 'profile':
-      content = user ? <ProfileView /> : <LoginPage />
+      content = <ProfileView />
       break
     default:
-      content = <HomePage />
+      content = <StudentDashboard />
   }
 
+  return <Shell>{content}</Shell>
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col bg-white dark:bg-slate-950">
       <AppHeader />
-      <main className="flex-1">{content}</main>
+      <main className="flex-1">{children}</main>
       <AppFooter />
     </div>
   )

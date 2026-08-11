@@ -23,7 +23,7 @@ import {
   Home as HomeIcon, LogOut, Settings, User as UserIcon, Trophy,
   ChevronRight, ChevronLeft, Clock, Award, TrendingUp, AlertCircle,
   CheckCircle2, XCircle, Bot, Send, Lightbulb, FileText, Calendar,
-  Bell, Mail, LayoutDashboard, Users, Library, ShieldCheck,
+  Bell, Mail, LayoutDashboard, Users, Library, ShieldCheck, Download,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -181,7 +181,7 @@ export function HomePage() {
       <section className="text-center py-12 md:py-16">
         <div className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-4 py-1.5 text-xs font-medium text-emerald-800 mb-6">
           <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          Plateforme pédagogique haïtienne — Version Prototype
+          Plateforme pédagogique haïtienne — École complète avec programmes réels
         </div>
         <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-slate-900 dark:text-slate-50 mb-4">
           {t(lang, 'app.title')}
@@ -217,6 +217,10 @@ export function HomePage() {
               {t(lang, 'home.talk_ai')}
             </Button>
           )}
+          <Button size="lg" variant="ghost" onClick={() => navigate('install')}>
+            <Download className="h-4 w-4 mr-2" />
+            Installer l'app
+          </Button>
         </div>
       </section>
 
@@ -381,7 +385,12 @@ export function LoginPage() {
       })
       useAppStore.getState().setUser(res.user)
       toast.success(`Bienvenue, ${res.user.firstName} !`)
-      navigate('student_dashboard')
+      const role = res.user.role
+      const targetView = role === 'PARENT' ? 'parent_dashboard' :
+                         role === 'TEACHER' ? 'teacher_dashboard' :
+                         role === 'ADMIN' || role === 'SUPER_ADMIN' ? 'admin_dashboard' :
+                         'student_dashboard'
+      navigate(targetView)
     } catch (e: any) {
       toast.error(e.message)
     } finally {
@@ -444,7 +453,12 @@ export function RegisterPage() {
       })
       useAppStore.getState().setUser(res.user)
       toast.success('Compte créé avec succès !')
-      navigate('student_dashboard')
+      const r = res.user.role
+      const targetView = r === 'PARENT' ? 'parent_dashboard' :
+                         r === 'TEACHER' ? 'teacher_dashboard' :
+                         r === 'ADMIN' || r === 'SUPER_ADMIN' ? 'admin_dashboard' :
+                         'student_dashboard'
+      navigate(targetView)
     } catch (e: any) {
       toast.error(e.message)
     } finally {

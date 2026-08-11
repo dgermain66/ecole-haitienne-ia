@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
 import { db } from '@/lib/db'
 
 // GET /api/bulletin?studentId=xxx&period=trimestre1
-export async function GET(req: NextRequest) {
+// Generates a bulletin (report card) for the student
+export async function GET(req: Request) {
   const session = await getSession()
   if (!session) {
     return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
@@ -11,45 +12,37 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url)
   const studentId = searchParams.get('studentId')
-  const period = searchParams.get('period') || 'trimestre1'
-  const year = searchParams.get('year') || '2025-2026'
-
   if (!studentId) {
     return NextResponse.json({ error: 'studentId requis' }, { status: 400 })
   }
 
-  // Permission check: parent linked to student, or admin, or student themselves
+  // Check permissions: own student, parent of student, teacher, or admin
   const user = await db.user.findUnique({
     where: { id: session.id },
-    include: { parent: true, student: true, admin: true },
+    include: {
+      student: true,
+      parent: true,
+      teacher: true,
+      admin: true,
+    },
   })
-  
-  const isParent = user?.parent && JSON.parse(user.parent.studentIds || '[]').includes(studentId)
-  const isSelf = user?.student?.id === studentId
-  const isAdmin = user?.admin || session.role === 'SUPER_ADMIN'
-  
-  if (!isParent && !isSelf && !isAdmin) {
-    return NextResponse.json({ error: 'Accès non autorisé à ce bulletin' }, { status: 403 })
-  }
 
   const student = await db.student.findUnique({
     where: { id: studentId },
     include: {
-      user: { select: { firstName: true, lastName: true, email: true } },
+      user: true,
       level: true,
-      class: true,
-      school: true,
+      class: { include: { school: true } },
       grades: {
-        where: { periodLabel: { contains: period } },
         include: { subject: true },
+        orderBy: { createdAt: 'desc' },
       },
       examAttempts: {
-        where: { status: 'GRADED' },
         include: { exam: { include: { subject: true } } },
         orderBy: { startedAt: 'desc' },
       },
-      attendance: { take: 100 },
-      progress: true,
+      progress: { include: { lesson: true } },
+      attendance: { orderBy: { date: 'desc' } },
     },
   })
 
@@ -57,100 +50,100 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Élève introuvable' }, { status: 404 })
   }
 
-  // Build grades by subject
-  const gradesBySubject: Record<string, any> = {}
+  // Permission check
+  const isOwn = user?.student?.id === student.id
+  const isParent = user?.parent && JSON.parse(user.parent.studentIds || '[]').includes(student.id)
+  const isAdmin = user?.admin || user?.role === 'SUPER_ADMIN'
+  if (!isOwn && !isParent && !isAdmin) {
+    return NextResponse.json({ error: 'Non autorisé à voir ce bulletin' }, { status: 403 })
+  }
+
+  // Compute grades by subject
+  const gradesBySubject: Record<string, any[]> = {}
   for (const g of student.grades) {
-    const subjectName = g.subject.name
-    if (!gradesBySubject[subjectName]) {
-      gradesBySubject[subjectName] = { subject: subjectName, grades: [], avg: 0, max: 20 }
-    }
-    gradesBySubject[subjectName].grades.push({
-      score: g.score,
-      max: g.maxScore,
-      appreciation: g.appreciation,
+    const key = g.subjectId
+    if (!gradesBySubject[key]) gradesBySubject[key] = []
+    gradesBySubject[key].push(g)
+  }
+
+  const subjectsWithGrades = await Promise.all(
+    Object.entries(gradesBySubject).map(async ([subjectId, grades]) => {
+      const subject = grades[0].subject
+      const avg = grades.reduce((s, g) => s + (g.score / g.maxScore) * 20, 0) / grades.length
+      return {
+        subjectId,
+        subjectName: subject.name,
+        subjectCode: subject.code,
+        grades: grades.map((g) => ({
+          score: g.score,
+          maxScore: g.maxScore,
+          period: g.periodLabel,
+          appreciation: g.appreciation,
+          normalized: (g.score / g.maxScore) * 20,
+        })),
+        average20: Math.round(avg * 100) / 100,
+        averagePct: Math.round((avg / 20) * 1000) / 10,
+        appreciation: avg >= 16 ? 'Excellent' : avg >= 14 ? 'Très bien' : avg >= 12 ? 'Bien' : avg >= 10 ? 'Passable' : 'Insuffisant',
+      }
     })
-  }
+  )
 
-  // Calculate averages
-  const subjectAverages: Array<{ subject: string; average: number; appreciation: string }> = []
-  let globalSum = 0
-  let subjectCount = 0
-  
-  for (const subj of Object.values(gradesBySubject) as any[]) {
-    if (subj.grades.length > 0) {
-      const avg = subj.grades.reduce((s: number, g: any) => s + (g.score / g.max) * 20, 0) / subj.grades.length
-      subj.average = Math.round(avg * 100) / 100
-      subjectAverages.push({
-        subject: subj.subject,
-        average: subj.average,
-        appreciation: subj.average >= 16 ? 'Très bien' : subj.average >= 14 ? 'Bien' : subj.average >= 12 ? 'Assez bien' : subj.average >= 10 ? 'Passable' : 'Insuffisant',
-      })
-      globalSum += subj.average
-      subjectCount++
-    }
-  }
+  const overallAvg20 = subjectsWithGrades.length > 0
+    ? subjectsWithGrades.reduce((s, sub) => s + sub.average20, 0) / subjectsWithGrades.length
+    : 0
 
-  const globalAverage = subjectCount > 0 ? globalSum / subjectCount : 0
-  const absences = student.attendance.filter(a => a.status === 'absent').length
+  const totalAbsences = student.attendance.filter((a) => a.status === 'absent').length
+  const totalLate = student.attendance.filter((a) => a.status === 'late').length
+
+  const examAvg = student.examAttempts.filter((a) => a.percentage != null).length > 0
+    ? student.examAttempts.filter((a) => a.percentage != null).reduce((s, a) => s + (a.percentage || 0), 0) /
+      student.examAttempts.filter((a) => a.percentage != null).length
+    : 0
+
+  const totalLessons = student.progress.length
+  const completedLessons = student.progress.filter((p) => p.status === 'completed' || p.status === 'mastered').length
 
   const bulletin = {
+    school: {
+      name: student.class?.school?.name || 'École Haïtienne IA',
+      address: student.class?.school?.address || 'Port-au-Prince, Haïti',
+      year: new Date().getFullYear().toString() + '-' + (new Date().getFullYear() + 1).toString(),
+    },
     student: {
+      id: student.id,
+      matricule: student.matricule,
       firstName: student.user.firstName,
       lastName: student.user.lastName,
-      matricule: student.matricule,
-      level: student.level?.name || '',
-      class: student.class?.name || '',
-      school: student.school?.name || 'École Haïtienne IA',
+      level: student.level?.name || 'Non assigné',
+      className: student.class?.name || 'Non assigné',
     },
-    period,
-    year,
-    subjects: subjectAverages,
-    globalAverage: Math.round(globalAverage * 100) / 100,
-    absences,
-    appreciation: globalAverage >= 16 ? 'Excellent trimestre' :
-                 globalAverage >= 14 ? 'Très bon trimestre' :
-                 globalAverage >= 12 ? 'Bon trimestre, efforts à poursuivre' :
-                 globalAverage >= 10 ? 'Trimestre acceptable, des progrès sont nécessaires' :
-                 'Trimestre insuffisant, un renforcement est nécessaire',
-    recommendation: globalAverage >= 14 
-      ? 'Continue ainsi, tu es sur la bonne voie !'
-      : 'Concentre-toi sur les matières où tes notes sont basses.',
-    generatedAt: new Date().toISOString(),
+    period: {
+      type: 'Trimestriel',
+      label: 'Trimestre 1',
+      generatedAt: new Date().toISOString(),
+    },
+    subjects: subjectsWithGrades,
+    summary: {
+      overallAverage20: Math.round(overallAvg20 * 100) / 100,
+      overallAveragePct: Math.round((overallAvg20 / 20) * 1000) / 10,
+      appreciation: overallAvg20 >= 16 ? 'Excellent travail' :
+                    overallAvg20 >= 14 ? 'Très bon trimestre' :
+                    overallAvg20 >= 12 ? 'Bon trimestre, continuez ainsi' :
+                    overallAvg20 >= 10 ? 'Trimestre acceptable, des efforts à fournir' :
+                    'Trimestre insuffisant, un suivi renforcé est nécessaire',
+      examAverage: Math.round(examAvg * 10) / 10,
+      absences: totalAbsences,
+      late: totalLate,
+      totalLessons,
+      completedLessons,
+      lessonProgressPct: totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0,
+    },
+    recommendations: [
+      overallAvg20 < 10 ? 'Renforcer les bases dans les matières faibles' : 'Maintenir le rythme de travail',
+      totalAbsences > 5 ? 'Améliorer l\'assiduité' : null,
+      examAvg < 50 ? 'Travailler la préparation aux examens' : null,
+    ].filter(Boolean),
   }
 
-  return NextResponse.json(bulletin)
-}
-
-// POST /api/bulletin — generate/save a bulletin
-export async function POST(req: NextRequest) {
-  const session = await getSession()
-  if (!session) {
-    return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
-  }
-
-  try {
-    const { studentId, periodType, periodLabel, schoolYear } = await req.json()
-    
-    const existing = await db.bulletin.findFirst({
-      where: { studentId, periodType, periodLabel, schoolYear },
-    })
-    
-    if (existing) {
-      return NextResponse.json({ bulletin: existing, message: 'Bulletin déjà existant' })
-    }
-
-    const bulletin = await db.bulletin.create({
-      data: {
-        studentId,
-        periodType,
-        periodLabel,
-        schoolYear,
-        status: 'draft',
-      },
-    })
-
-    return NextResponse.json({ bulletin })
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 })
-  }
+  return NextResponse.json({ bulletin })
 }

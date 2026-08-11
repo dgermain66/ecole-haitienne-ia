@@ -27,6 +27,7 @@ export type ViewKey =
   | 'curriculum_browser'
   | 'profile'
   | 'settings'
+  | 'install'
 
 export interface SessionUser {
   id: string

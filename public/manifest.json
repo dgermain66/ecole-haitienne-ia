@@ -1,52 +1,39 @@
 {
   "name": "École Haïtienne IA",
   "short_name": "École IA",
-  "description": "Plateforme pédagogique haïtienne assistée par IA",
+  "description": "Plateforme pédagogique haïtienne assistée par IA — du 1re AF à la NS4/Philosophie.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#ffffff",
   "theme_color": "#059669",
-  "lang": "fr",
+  "scope": "/",
+  "lang": "fr-HT",
   "categories": ["education", "productivity"],
   "icons": [
     {
       "src": "/logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
       "purpose": "any maskable"
     }
   ],
   "shortcuts": [
     {
-      "name": "Mes cours",
-      "short_name": "Cours",
+      "name": "Tableau de bord",
+      "url": "/?view=student_dashboard",
+      "description": "Mon espace élève"
+    },
+    {
+      "name": "Cours",
       "url": "/?view=courses",
-      "description": "Accéder aux cours"
+      "description": "Explorer les cours"
     },
     {
       "name": "Professeur IA",
-      "short_name": "IA",
       "url": "/?view=ai_tutor",
-      "description": "Discuter avec un professeur IA"
-    },
-    {
-      "name": "Examens",
-      "short_name": "Examens",
-      "url": "/?view=exam_list",
-      "description": "Passer un examen"
+      "description": "Discuter avec le professeur IA"
     }
-  ]
+  ],
+  "prefer_related_applications": false
 }

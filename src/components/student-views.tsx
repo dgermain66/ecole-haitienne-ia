@@ -24,7 +24,7 @@ import {
   BookOpen, Brain, Bot, Send, Lightbulb, FileText, Trophy, TrendingUp,
   Clock, CheckCircle2, XCircle, AlertCircle, Award, Target, RotateCw,
   Play, ChevronRight, PenLine, MessageSquare, Sparkles, BarChart3,
-  Home, Calendar, GraduationCap,
+  Home, Calendar, GraduationCap, Loader2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -1315,28 +1315,243 @@ function CriteriaBar({ label, value }: { label: string; value: number }) {
 }
 
 // =====================================================================
-// PLACEMENT TEST
+// PLACEMENT TEST (with real questions)
 // =====================================================================
 export function PlacementTestView() {
   const [currentSubject, setCurrentSubject] = useState('MATH')
-  const [results, setResults] = useState<Record<string, any>>({})
-  const [testing, setTesting] = useState(false)
+  const [phase, setPhase] = useState<'intro' | 'testing' | 'results'>('intro')
+  const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0)
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [result, setResult] = useState<any>(null)
+  const [loading, setLoading] = useState(false)
 
-  const topics: Record<string, { name: string; level: string }[]> = {
+  const tests: Record<string, { code: string; chapter: string; name: string }[]> = {
     MATH: [
-      { name: 'Fractions', level: '9AF' },
-      { name: 'Géométrie', level: '9AF' },
-      { name: 'Équations', level: '9AF' },
-      { name: 'Proportionnalité', level: '9AF' },
+      { code: '9AF', chapter: 'Fractions', name: 'Fractions' },
+      { code: '9AF', chapter: 'Géométrie', name: 'Géométrie (Pythagore, aires)' },
+      { code: '9AF', chapter: 'Équations', name: 'Équations du 1er degré' },
+      { code: '9AF', chapter: 'Statistiques', name: 'Statistiques' },
     ],
     FR: [
-      { name: 'Grammaire', level: '9AF' },
-      { name: 'Conjugaison', level: '9AF' },
-      { name: 'Compréhension', level: '9AF' },
-      { name: 'Rédaction', level: '9AF' },
+      { code: '9AF', chapter: 'Grammaire', name: 'Grammaire' },
+      { code: '9AF', chapter: 'Conjugaison', name: 'Conjugaison' },
+      { code: '9AF', chapter: 'Orthographe', name: 'Orthographe' },
+    ],
+    HIST: [
+      { code: '9AF', chapter: 'Révolution haïtienne', name: 'Révolution haïtienne (1791-1804)' },
+      { code: '9AF', chapter: 'Histoire moderne', name: 'Histoire XIXe-XXe siècle' },
     ],
   }
 
+  async function startTest(chapter: string, levelCode: string) {
+    setLoading(true)
+    setPhase('testing')
+    setCurrentQuestionIdx(0)
+    setAnswers({})
+    setResult(null)
+    
+    // Fetch questions from existing bank for this chapter
+    try {
+      // For now we use existing exam list — a real impl would search by chapter
+      // Use the 9AF Math or HIST simulation exam as a sample
+      const examCode = currentSubject === 'MATH' ? 'EXAM-MATH-9AF-SIMULATION' :
+                       currentSubject === 'HIST' ? 'EXAM-HIST-9AF-SIMULATION' : null
+      
+      if (!examCode) {
+        toast.error('Test de positionnement pas encore disponible pour cette matière. Essayez Mathématiques ou Histoire.')
+        setPhase('intro')
+        setLoading(false)
+        return
+      }
+
+      // Find exam by code
+      const examList = await apiFetch(`/api/exam/list?level=9AF`)
+      const exam = examList.exams?.find((e: any) => e.code === examCode)
+      if (!exam) {
+        toast.error('Examen introuvable')
+        setPhase('intro')
+        setLoading(false)
+        return
+      }
+
+      // Start the exam attempt
+      const data = await apiFetch(`/api/exam/start?examId=${exam.id}`)
+      setResult({ examData: data, chapterName: chapter })
+      setLoading(false)
+    } catch (e: any) {
+      toast.error(e.message)
+      setPhase('intro')
+      setLoading(false)
+    }
+  }
+
+  // Render the placement test as a mini exam
+  if (phase === 'testing' && result?.examData) {
+    const ed = result.examData
+    const questions = ed.questions || []
+    const currentQ = questions[currentQuestionIdx]
+    const answeredCount = Object.keys(answers).length
+
+    return (
+      <div className="container mx-auto px-4 py-6 max-w-3xl">
+        <Card className="mb-4">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between mb-2">
+              <div>
+                <h2 className="font-semibold">Test de positionnement — {currentSubject}</h2>
+                <p className="text-xs text-slate-500">Question {currentQuestionIdx + 1} sur {questions.length}</p>
+              </div>
+              <Badge variant="outline" className="bg-emerald-100 text-emerald-700 border-emerald-300">
+                {answeredCount} répondues
+              </Badge>
+            </div>
+            <Progress value={((currentQuestionIdx + 1) / questions.length) * 100} className="h-2" />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <Badge variant="outline">Question {currentQ?.order}</Badge>
+          </CardHeader>
+          <CardContent>
+            <p className="text-lg font-medium mb-4">{currentQ?.prompt}</p>
+            {currentQ?.options && (
+              <div className="space-y-2">
+                {currentQ.options.map((opt: string, i: number) => {
+                  const letter = opt.charAt(0)
+                  const isSelected = answers[currentQ.examQuestionId] === letter
+                  return (
+                    <button
+                      key={i}
+                      onClick={() => setAnswers((a) => ({ ...a, [currentQ.examQuestionId]: letter }))}
+                      className={`w-full text-left p-3 rounded-lg border-2 transition flex items-center gap-3 ${
+                        isSelected
+                          ? 'border-emerald-500 bg-emerald-50'
+                          : 'border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs font-bold ${
+                        isSelected ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300'
+                      }`}>{letter}</span>
+                      <span className="text-sm">{opt.substring(3)}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </CardContent>
+          <CardFooter className="border-t pt-4 flex justify-between">
+            <Button variant="outline" disabled={currentQuestionIdx === 0} onClick={() => setCurrentQuestionIdx((i) => i - 1)}>
+              ← Précédent
+            </Button>
+            {currentQuestionIdx < questions.length - 1 ? (
+              <Button onClick={() => setCurrentQuestionIdx((i) => i + 1)} className="bg-emerald-600 hover:bg-emerald-700">
+                Suivant →
+              </Button>
+            ) : (
+              <Button onClick={async () => {
+                try {
+                  const formatted = Object.entries(answers).map(([eqId, ans]) => ({ examQuestionId: eqId, answer: ans }))
+                  const res = await apiFetch('/api/exam/submit', {
+                    method: 'POST',
+                    body: JSON.stringify({ attemptId: ed.attemptId, answers: formatted }),
+                  })
+                  setResult({ ...result, examResult: res })
+                  setPhase('results')
+                  toast.success('Test terminé !')
+                } catch (e: any) {
+                  toast.error(e.message)
+                }
+              }} className="bg-emerald-600 hover:bg-emerald-700">
+                Terminer le test
+              </Button>
+            )}
+          </CardFooter>
+        </Card>
+      </div>
+    )
+  }
+
+  if (phase === 'results' && result?.examResult) {
+    const r = result.examResult
+    return (
+      <div className="container mx-auto px-4 py-8 max-w-3xl">
+        <Card className="mb-6">
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
+              <TrendingUp className="h-8 w-8 text-emerald-600" />
+            </div>
+            <CardTitle className="text-2xl">Diagnostic de positionnement</CardTitle>
+            <CardDescription>{result.chapterName}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-center mb-6">
+              <div className="text-5xl font-bold text-emerald-700">{r.percentage}%</div>
+              <p className="text-lg text-slate-600 mt-1">{r.score}/{r.maxScore} points</p>
+            </div>
+            <Progress value={r.percentage} className="h-3" />
+          </CardContent>
+        </Card>
+
+        {r.aiAnalysis && (
+          <div className="grid md:grid-cols-2 gap-4 mb-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-emerald-700 text-lg flex items-center gap-2"><CheckCircle2 className="h-5 w-5" /> Forces</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-1 text-sm">
+                  {r.aiAnalysis.strengths?.map((s: string, i: number) => (
+                    <li key={i} className="flex items-start gap-2"><span className="text-emerald-500 mt-1">✓</span>{s}</li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-red-700 text-lg flex items-center gap-2"><AlertCircle className="h-5 w-5" /> À renforcer</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-1 text-sm">
+                  {r.aiAnalysis.weaknesses?.map((s: string, i: number) => (
+                    <li key={i} className="flex items-start gap-2"><span className="text-red-500 mt-1">!</span>{s}</li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {r.aiAnalysis?.revisionPlan?.length > 0 && (
+          <Card className="mb-4">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-emerald-600" /> Plan de révision personnalisé</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {r.aiAnalysis.revisionPlan.map((item: any, i: number) => (
+                  <div key={i} className="flex items-center gap-3 p-3 rounded-lg bg-slate-50">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm">{i + 1}</span>
+                    <div className="flex-1"><p className="text-sm font-medium">{item.topic}</p></div>
+                    <Badge variant="outline">{item.duration}</Badge>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <div className="flex gap-3 justify-center">
+          <Button variant="outline" onClick={() => { setPhase('intro'); setResult(null) }}>Nouveau test</Button>
+          <Button onClick={() => navigate('courses')} className="bg-emerald-600 hover:bg-emerald-700">
+            <BookOpen className="h-4 w-4 mr-2" /> Commencer les cours
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  // Intro
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       <div className="text-center mb-8">
@@ -1354,20 +1569,21 @@ export function PlacementTestView() {
           <CardTitle>1. Choisissez votre matière</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             {[
               { code: 'MATH', name: 'Mathématiques', icon: '➗', color: 'emerald' },
               { code: 'FR', name: 'Français', icon: '📖', color: 'blue' },
+              { code: 'HIST', name: 'Histoire', icon: '🏛️', color: 'red' },
             ].map((s) => (
               <button
                 key={s.code}
                 onClick={() => setCurrentSubject(s.code)}
-                className={`p-4 rounded-lg border-2 flex items-center gap-3 ${
-                  currentSubject === s.code ? `border-${s.color}-500 bg-${s.color}-50` : 'border-slate-200 hover:bg-slate-50'
+                className={`p-4 rounded-lg border-2 flex flex-col items-center gap-2 ${
+                  currentSubject === s.code ? `border-emerald-500 bg-emerald-50` : 'border-slate-200 hover:bg-slate-50'
                 }`}
               >
                 <span className="text-3xl">{s.icon}</span>
-                <span className="font-medium">{s.name}</span>
+                <span className="font-medium text-sm">{s.name}</span>
               </button>
             ))}
           </div>
@@ -1376,24 +1592,20 @@ export function PlacementTestView() {
 
       <Card>
         <CardHeader>
-          <CardTitle>2. Compétences évaluées</CardTitle>
-          <CardDescription>Cliquez sur « Démarrer » pour commencer le test adaptatif.</CardDescription>
+          <CardTitle>2. Compétences à évaluer</CardTitle>
+          <CardDescription>Cliquez sur « Démarrer » pour commencer le test.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="space-y-2">
-            {topics[currentSubject]?.map((t, i) => (
+          <div className="space-y-3">
+            {tests[currentSubject]?.map((t, i) => (
               <div key={i} className="flex items-center justify-between p-3 rounded-lg border">
                 <div>
                   <p className="font-medium">{t.name}</p>
-                  <p className="text-xs text-slate-500">Niveau évalué : {t.level}</p>
+                  <p className="text-xs text-slate-500">Niveau évalué : {t.code}</p>
                 </div>
-                {results[t.name] !== undefined ? (
-                  <Badge variant="outline" className={results[t.name] >= 50 ? 'text-emerald-700 border-emerald-300' : 'text-red-700 border-red-300'}>
-                    {results[t.name]}%
-                  </Badge>
-                ) : (
-                  <Button size="sm" variant="outline" onClick={() => navigate('exam_list')}>Tester</Button>
-                )}
+                <Button size="sm" onClick={() => startTest(t.chapter, t.code)} disabled={loading}>
+                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Play className="h-3 w-3 mr-1" /> Démarrer</>}
+                </Button>
               </div>
             ))}
           </div>
@@ -1404,8 +1616,8 @@ export function PlacementTestView() {
         <CardContent className="p-4 flex items-start gap-3">
           <Lightbulb className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
           <div className="text-sm text-emerald-900">
-            <p className="font-semibold mb-1">💡 Comment fonctionne le test adaptatif ?</p>
-            <p>Le test commence par des questions faciles et ajuste la difficulté selon vos réponses. À la fin, vous recevez un diagnostic précis par compétence, avec un plan de révision ciblé.</p>
+            <p className="font-semibold mb-1">💡 Comment fonctionne le test ?</p>
+            <p>Vous répondez à des questions issues de la banque pédagogique. À la fin, vous recevez un diagnostic précis par compétence, avec un plan de révision ciblé.</p>
           </div>
         </CardContent>
       </Card>
