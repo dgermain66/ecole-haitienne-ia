@@ -20,6 +20,14 @@ export const metadata: Metadata = {
   authors: [{ name: "École Haïtienne IA" }],
   icons: {
     icon: "/logo.svg",
+    apple: "/logo.svg",
+  },
+  manifest: "/manifest.json",
+  themeColor: "#059669",
+  appleWebApp: {
+    capable: true,
+    title: "École IA Haiti",
+    statusBarStyle: "default",
   },
   openGraph: {
     title: "École Haïtienne IA",

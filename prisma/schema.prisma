@@ -199,6 +199,7 @@ model Subject {
   curriculums  Curriculum[]
   questions    Question[]
   exams        Exam[]
+  grades       Grade[]
   aiTeacherId  String?  @unique
   aiTeacher    AITeacher? @relation("SubjectAITeacher", fields: [aiTeacherId], references: [id])
   assignments TeacherAssignment[]
@@ -632,6 +633,7 @@ model Grade {
   studentId   String
   student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
   subjectId   String
+  subject     Subject @relation(fields: [subjectId], references: [id])
   levelId     String?
   classId     String?
   

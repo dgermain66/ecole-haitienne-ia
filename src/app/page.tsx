@@ -7,10 +7,13 @@ import {
   StudentDashboard, CoursesView, LessonView, AITutorView,
   ExamListView, ExamView, PhilosophyAcademyView, PlacementTestView, ProfileView,
 } from '@/components/student-views'
-import { toast } from 'sonner'
+import {
+  ParentDashboard, TeacherDashboard, AdminDashboard,
+  PlacementTestFullView, BulletinView,
+} from '@/components/extra-views'
 
 export default function Home() {
-  const { user, view, setUser, setLoading } = useAppStore()
+  const { user, view, setUser, setView } = useAppStore()
 
   // Check session on mount
   useEffect(() => {
@@ -19,12 +22,16 @@ export default function Home() {
     }).catch(() => {})
   }, [])
 
-  // Auto-redirect to dashboard if logged in and on home/login
+  // Auto-redirect to dashboard by role if logged in and on home/login
   useEffect(() => {
     if (user && (view === 'login' || view === 'register')) {
-      useAppStore.getState().setView('student_dashboard')
+      const targetView = user.role === 'PARENT' ? 'parent_dashboard' :
+                         user.role === 'TEACHER' ? 'teacher_dashboard' :
+                         (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') ? 'admin_dashboard' :
+                         'student_dashboard'
+      setView(targetView)
     }
-  }, [user, view])
+  }, [user, view, setView])
 
   let content: React.ReactNode = null
   switch (view) {
@@ -39,6 +46,15 @@ export default function Home() {
       break
     case 'student_dashboard':
       content = user ? <StudentDashboard /> : <LoginPage />
+      break
+    case 'parent_dashboard':
+      content = user ? <ParentDashboard /> : <LoginPage />
+      break
+    case 'teacher_dashboard':
+      content = user ? <TeacherDashboard /> : <LoginPage />
+      break
+    case 'admin_dashboard':
+      content = user ? <AdminDashboard /> : <LoginPage />
       break
     case 'courses':
       content = <CoursesView />
@@ -59,7 +75,10 @@ export default function Home() {
       content = <PhilosophyAcademyView />
       break
     case 'placement_test':
-      content = <PlacementTestView />
+      content = user ? <PlacementTestFullView /> : <LoginPage />
+      break
+    case 'bulletin':
+      content = user ? <BulletinView /> : <LoginPage />
       break
     case 'profile':
       content = user ? <ProfileView /> : <LoginPage />

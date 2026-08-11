@@ -1,0 +1,52 @@
+{
+  "name": "École Haïtienne IA",
+  "short_name": "École IA",
+  "description": "Plateforme pédagogique haïtienne assistée par IA",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#059669",
+  "lang": "fr",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Mes cours",
+      "short_name": "Cours",
+      "url": "/?view=courses",
+      "description": "Accéder aux cours"
+    },
+    {
+      "name": "Professeur IA",
+      "short_name": "IA",
+      "url": "/?view=ai_tutor",
+      "description": "Discuter avec un professeur IA"
+    },
+    {
+      "name": "Examens",
+      "short_name": "Examens",
+      "url": "/?view=exam_list",
+      "description": "Passer un examen"
+    }
+  ]
+}

@@ -49,6 +49,12 @@ export function AppHeader() {
   const { user, view, lang, setLang, setView } = useAppStore()
   const router = useRouter()
 
+  // Role-based dashboard view
+  const dashboardView: ViewKey = user?.role === 'PARENT' ? 'parent_dashboard' :
+    user?.role === 'TEACHER' ? 'teacher_dashboard' :
+    (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') ? 'admin_dashboard' :
+    'student_dashboard'
+
   async function logout() {
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' })
@@ -75,11 +81,21 @@ export function AppHeader() {
 
         {user && (
           <nav className="ml-6 hidden md:flex items-center gap-1">
-            <NavButton icon={<LayoutDashboard className="h-4 w-4" />} label={t(lang, 'nav.dashboard')} view="student_dashboard" active={view === 'student_dashboard'} />
-            <NavButton icon={<BookOpen className="h-4 w-4" />} label={t(lang, 'nav.courses')} view="courses" active={view === 'courses'} />
-            <NavButton icon={<Bot className="h-4 w-4" />} label={t(lang, 'nav.ai_tutor')} view="ai_tutor" active={view === 'ai_tutor'} />
-            <NavButton icon={<FileText className="h-4 w-4" />} label={t(lang, 'nav.exams')} view="exam_list" active={view === 'exam_list'} />
-            <NavButton icon={<Brain className="h-4 w-4" />} label={t(lang, 'nav.philosophy')} view="philosophy_academy" active={view === 'philosophy_academy'} />
+            <NavButton icon={<LayoutDashboard className="h-4 w-4" />} label={t(lang, 'nav.dashboard')} view={dashboardView} active={view === dashboardView} />
+            {user.role === 'STUDENT' && (
+              <>
+                <NavButton icon={<BookOpen className="h-4 w-4" />} label={t(lang, 'nav.courses')} view="courses" active={view === 'courses'} />
+                <NavButton icon={<Bot className="h-4 w-4" />} label={t(lang, 'nav.ai_tutor')} view="ai_tutor" active={view === 'ai_tutor'} />
+                <NavButton icon={<FileText className="h-4 w-4" />} label={t(lang, 'nav.exams')} view="exam_list" active={view === 'exam_list'} />
+                <NavButton icon={<Brain className="h-4 w-4" />} label={t(lang, 'nav.philosophy')} view="philosophy_academy" active={view === 'philosophy_academy'} />
+              </>
+            )}
+            {(user.role === 'TEACHER' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') && (
+              <NavButton icon={<BookOpen className="h-4 w-4" />} label="Cours" view="courses" active={view === 'courses'} />
+            )}
+            {user.role === 'STUDENT' && (
+              <NavButton icon={<Brain className="h-4 w-4" />} label="Philosophie" view="philosophy_academy" active={view === 'philosophy_academy'} />
+            )}
           </nav>
         )}
 
