@@ -31,6 +31,8 @@ export type ViewKey =
   | 'rag_admin'
   | 'pricing'
   | 'voice_demo'
+  | 'push_settings'
+  | 'proctored_exam'
 
 export interface SessionUser {
   id: string

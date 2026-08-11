@@ -13,6 +13,9 @@ import {
 import {
   RagAdminView, PricingView, VoiceDemoView,
 } from '@/components/advanced-views'
+import {
+  PushSettingsView, ProctoredExamView, RagPdfUploadTab,
+} from '@/components/phase4-views'
 
 export default function Home() {
   const { user, view, setUser } = useAppStore()
@@ -59,8 +62,10 @@ export default function Home() {
     case 'ai_tutor': content = <AITutorView />; break
     case 'exam_list': content = <ExamListView />; break
     case 'exam_view': content = <ExamView />; break
+    case 'proctored_exam': content = <ProctoredExamView />; break
     case 'bulletin': content = <BulletinView />; break
     case 'profile': content = <ProfileView />; break
+    case 'push_settings': content = <PushSettingsView />; break
     default: content = <StudentDashboard />
   }
 

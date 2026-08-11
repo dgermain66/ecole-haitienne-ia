@@ -28,6 +28,8 @@ import { toast } from 'sonner'
 // =====================================================================
 // RAG ADMIN — Upload + Search documents MENFP
 // =====================================================================
+import { RagPdfUploadTab } from '@/components/phase4-views'
+
 export function RagAdminView() {
   const [tab, setTab] = useState('upload')
 
@@ -45,14 +47,18 @@ export function RagAdminView() {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="upload"><Upload className="h-4 w-4 mr-2 inline" /> Importer</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="upload"><Upload className="h-4 w-4 mr-2 inline" /> Texte</TabsTrigger>
+          <TabsTrigger value="pdf"><FileText className="h-4 w-4 mr-2 inline" /> PDF/OCR</TabsTrigger>
           <TabsTrigger value="search"><Search className="h-4 w-4 mr-2 inline" /> Rechercher</TabsTrigger>
           <TabsTrigger value="list"><FileText className="h-4 w-4 mr-2 inline" /> Documents</TabsTrigger>
         </TabsList>
 
         <TabsContent value="upload" className="mt-4">
           <RagUploadTab />
+        </TabsContent>
+        <TabsContent value="pdf" className="mt-4">
+          <RagPdfUploadTab />
         </TabsContent>
         <TabsContent value="search" className="mt-4">
           <RagSearchTab />
@@ -348,16 +354,67 @@ export function PricingView() {
     setProcessing(true)
     setCheckoutResult(null)
     try {
-      const res = await apiFetch('/api/payment/checkout', {
-        method: 'POST',
-        body: JSON.stringify({
-          planCode: selectedPlan.code,
-          providerCode: selectedProvider,
-          currency,
-        }),
-      })
-      setCheckoutResult(res)
-      toast.success('Paiement initié')
+      // Use real Stripe checkout if Stripe is selected and configured
+      if (selectedProvider === 'stripe') {
+        try {
+          const res = await apiFetch('/api/payment/stripe/checkout', {
+            method: 'POST',
+            body: JSON.stringify({ planCode: selectedPlan.code }),
+          })
+          // Redirect to Stripe Checkout
+          if (res.url) {
+            window.location.href = res.url
+            return
+          }
+          // If demo mode (Stripe not configured), fall back to mock
+          setCheckoutResult({
+            ...res,
+            instructions: 'Mode démo : Stripe non configuré. Cliquez sur "Confirmer" pour simuler.',
+          })
+          toast.success('Paiement initié (mode démo)')
+        } catch (e: any) {
+          // If Stripe is not configured, fall back to generic checkout
+          const res = await apiFetch('/api/payment/checkout', {
+            method: 'POST',
+            body: JSON.stringify({
+              planCode: selectedPlan.code,
+              providerCode: selectedProvider,
+              currency,
+            }),
+          })
+          setCheckoutResult(res)
+          toast.success('Paiement initié (mode démo)')
+        }
+      } else if (selectedProvider === 'natcash') {
+        // Use NatCash API
+        const res = await apiFetch('/api/payment/natcash/initiate', {
+          method: 'POST',
+          body: JSON.stringify({
+            planCode: selectedPlan.code,
+            userPhone: undefined,
+          }),
+        })
+        setCheckoutResult({
+          ...res,
+          providerTxId: res.natcashTxId,
+          amount: selectedPlan.priceHTG,
+          currency: 'HTG',
+          instructions: res.instructions,
+        })
+        toast.success(res.isDemo ? 'Paiement initié (mode démo NatCash)' : 'Demande envoyée à NatCash')
+      } else {
+        // Generic checkout for other providers (mock)
+        const res = await apiFetch('/api/payment/checkout', {
+          method: 'POST',
+          body: JSON.stringify({
+            planCode: selectedPlan.code,
+            providerCode: selectedProvider,
+            currency,
+          }),
+        })
+        setCheckoutResult(res)
+        toast.success('Paiement initié')
+      }
     } catch (e: any) {
       toast.error(e.message)
     } finally {

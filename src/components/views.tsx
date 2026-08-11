@@ -24,7 +24,7 @@ import {
   ChevronRight, ChevronLeft, Clock, Award, TrendingUp, AlertCircle,
   CheckCircle2, XCircle, Bot, Send, Lightbulb, FileText, Calendar,
   Bell, Mail, LayoutDashboard, Users, Library, ShieldCheck, Download,
-  Database, Mic, Crown,
+  Database, Mic, Crown, BellRing, ShieldAlert,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -101,6 +101,7 @@ export function AppHeader() {
               <>
                 <NavButton icon={<Mic className="h-4 w-4" />} label="Voix" view="voice_demo" active={view === 'voice_demo'} />
                 <NavButton icon={<Crown className="h-4 w-4" />} label="Premium" view="pricing" active={view === 'pricing'} />
+                <NavButton icon={<BellRing className="h-4 w-4" />} label="Notif" view="push_settings" active={view === 'push_settings'} />
               </>
             )}
           </nav>

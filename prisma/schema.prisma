@@ -45,10 +45,13 @@ model User {
   auditLogs     AuditLog[]
   activityLogs  ActivityLog[]
   
-  // Relations paiement + voix
-  subscriptions Subscription[]
-  payments      Payment[]
-  voiceSessions VoiceSession[]
+  // Relations paiement + voix + push + proctoring
+  subscriptions   Subscription[]
+  payments        Payment[]
+  voiceSessions   VoiceSession[]
+  pushSubs        PushSubscription[]
+  proctorSessions ProctorSession[]
+  paymentLogs     PaymentLog[]
 
   @@index([role, status])
 }
@@ -565,6 +568,8 @@ model ExamAttempt {
   
   answers     StudentAnswer[]
   
+  proctorSession ProctorSession?
+  
   score       Float?
   maxScore    Float?
   percentage  Float?
@@ -957,6 +962,8 @@ model Payment {
   createdAt       DateTime @default(now())
   completedAt     DateTime?
   
+  logs            PaymentLog[]
+  
   @@index([userId, status])
   @@index([providerTxId])
 }
@@ -979,4 +986,86 @@ model VoiceSession {
   language    String   @default("fr")
   
   createdAt   DateTime @default(now())
+}
+
+// ===================================================================
+// 18. NOTIFICATIONS PUSH — Abonnements web push (VAPID)
+// ===================================================================
+
+model PushSubscription {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  endpoint    String   @unique // URL d'envoi du navigateur
+  keysP256dh  String   // clé publique
+  keysAuth    String   // clé auth
+  
+  userAgent   String?
+  platform    String?  // web, android, ios
+  
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([userId, isActive])
+}
+
+// ===================================================================
+// 19. EXAM PROCTORING — Surveillance des examens
+// ===================================================================
+
+model ProctorSession {
+  id              String   @id @default(cuid())
+  examAttemptId   String   @unique
+  examAttempt     ExamAttempt @relation(fields: [examAttemptId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  startedAt       DateTime @default(now())
+  endedAt         DateTime?
+  
+  // États surveillés
+  webcamActive     Boolean  @default(false)
+  fullscreenActive Boolean  @default(false)
+  
+  // Compteurs de violations
+  tabSwitches      Int      @default(0)
+  windowBlurs      Int      @default(0)
+  copyAttempts     Int      @default(0)
+  pasteAttempts    Int      @default(0)
+  rightClicks      Int      @default(0)
+  faceDetectionScore Float? // score IA détection visage (0-1)
+  
+  // Statut final
+  status          String   @default("active") // active, completed, flagged, terminated
+  violations      String   @default("[]") // JSON: [{type, timestamp, details}]
+  warnings        Int      @default(0) // avertissements envoyés
+  
+  // Snapshot webcam (la dernière, pour audit)
+  lastSnapshotUrl String?
+  
+  @@index([userId, status])
+}
+
+// ===================================================================
+// 20. PAIEMENT EXTENDED — Provider integration logs
+// ===================================================================
+
+model PaymentLog {
+  id              String   @id @default(cuid())
+  paymentId       String?
+  payment         Payment? @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  provider        String   // stripe, natcash, moncash...
+  event           String   // checkout.created, payment.succeeded, webhook.received...
+  payload         String   @default("{}") // JSON
+  
+  createdAt       DateTime @default(now())
+  
+  @@index([paymentId])
+  @@index([provider, event])
+  @@index([userId])
 }

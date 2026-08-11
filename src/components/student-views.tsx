@@ -24,7 +24,7 @@ import {
   BookOpen, Brain, Bot, Send, Lightbulb, FileText, Trophy, TrendingUp,
   Clock, CheckCircle2, XCircle, AlertCircle, Award, Target, RotateCw,
   Play, ChevronRight, PenLine, MessageSquare, Sparkles, BarChart3,
-  Home, Calendar, GraduationCap, Loader2,
+  Home, Calendar, GraduationCap, Loader2, ShieldAlert,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -648,12 +648,20 @@ export function ExamListView() {
                   <FileText className="h-3 w-3" /> {exam._count?.questions || 0} questions
                 </div>
               </CardContent>
-              <CardFooter>
+              <CardFooter className="flex gap-2">
                 <Button
-                  className="w-full bg-emerald-600 hover:bg-emerald-700"
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-700"
                   onClick={() => navigate('exam_view', { examId: exam.id, exam })}
                 >
                   <Play className="h-4 w-4 mr-2" /> Commencer
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => navigate('proctored_exam', { examId: exam.id })}
+                  title="Examen surveillé : webcam, anti-triche, plein écran"
+                >
+                  <ShieldAlert className="h-4 w-4 mr-2" /> Mode Surveillé
                 </Button>
               </CardFooter>
             </Card>
