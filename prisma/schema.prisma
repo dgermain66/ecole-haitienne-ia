@@ -44,6 +44,11 @@ model User {
   aiSessions    AISession[]
   auditLogs     AuditLog[]
   activityLogs  ActivityLog[]
+  
+  // Relations paiement + voix
+  subscriptions Subscription[]
+  payments      Payment[]
+  voiceSessions VoiceSession[]
 
   @@index([role, status])
 }
@@ -847,4 +852,131 @@ model SystemSetting {
   isPublic    Boolean  @default(false)
   updatedAt   DateTime @updatedAt
   updatedById String?
+}
+
+// ===================================================================
+// 15. RAG — Documents pédagogiques + Indexation
+// ===================================================================
+
+model Document {
+  id          String   @id @default(cuid())
+  title       String
+  source      String   // MENFP, official, pedagogical, ai-generated
+  sourceUrl   String?
+  levelCode   String?  // 1AF, 9AF, NS4...
+  subjectCode String?  // MATH, FR, HIST...
+  chapterHint String?
+  documentType String  @default("curriculum") // curriculum, exam_past, regulation, lesson_official
+  isOfficial  Boolean  @default(false)
+  licenseNote String?
+
+  // Content
+  rawContent  String   // texte brut
+  chunksJson  String   @default("[]") // JSON: [{id, text, embedding?}]
+
+  // Metadata
+  year        String?
+  language    String   @default("fr")
+  pages       Int?
+  fileSize    Int?
+  uploadedById String?
+  uploadedAt  DateTime @default(now())
+  status      String   @default("indexed") // pending, indexed, error
+
+  // Index for full-text search (SQLite FTS simulated via LIKE)
+  searchText  String   @default("") // concaténation pour recherche
+
+  @@index([levelCode, subjectCode])
+  @@index([isOfficial])
+}
+
+// ===================================================================
+// 16. PAIEMENTS & ABONNEMENTS
+// ===================================================================
+
+model Plan {
+  id          String   @id @default(cuid())
+  code        String   @unique // free, premium_monthly, premium_yearly, school_monthly, school_yearly
+  name        String
+  description String?
+  priceHTG    Float    // prix en gourdes haïtiennes
+  priceUSD    Float    // prix en USD
+  currency    String   @default("HTG")
+  interval    String   @default("month") // month, year, one_time
+  features    String   @default("[]") // JSON array of feature keys
+  isPublic    Boolean  @default(true)
+  isActive    Boolean  @default(true)
+  trialDays   Int      @default(0)
+  maxStudents Int?    // null = illimité (par école)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  subscriptions Subscription[]
+  payments      Payment[]
+}
+
+model Subscription {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId      String
+  plan        Plan     @relation(fields: [planId], references: [id])
+  status      String   @default("active") // active, past_due, canceled, expired
+  startedAt   DateTime @default(now())
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  canceledAt  DateTime?
+  schoolId    String?
+  studentIds  String   @default("[]") // pour plans famille/école
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  payments    Payment[]
+  
+  @@index([userId, status])
+}
+
+model Payment {
+  id              String   @id @default(cuid())
+  subscriptionId  String?
+  subscription    Subscription? @relation(fields: [subscriptionId], references: [id])
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId          String
+  plan            Plan     @relation(fields: [planId], references: [id])
+  
+  amount          Float
+  currency        String   @default("HTG")
+  paymentMethod   String   @default("mobile_money") // mobile_money, card, bank_transfer, cash
+  provider        String?  // natcash, moncash, digicel, sogebank, stripe
+  providerTxId    String?  @unique
+  
+  status          String   @default("pending") // pending, completed, failed, refunded
+  failureReason   String?
+  
+  metadata        String   @default("{}") // JSON
+  
+  createdAt       DateTime @default(now())
+  completedAt     DateTime?
+  
+  @@index([userId, status])
+  @@index([providerTxId])
+}
+
+// ===================================================================
+// 17. VOIX — Sessions vocales (STT + TTS)
+// ===================================================================
+
+model VoiceSession {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String   // ai_tutor, dictation, lesson_reading, oral_exam
+  contextRef  String?  // lesson ID, exam ID, etc.
+  
+  transcript  String   @default("") // transcription finale
+  audioUrls   String   @default("[]") // JSON array of OSS URLs
+  
+  durationSec Int      @default(0)
+  language    String   @default("fr")
+  
+  createdAt   DateTime @default(now())
 }

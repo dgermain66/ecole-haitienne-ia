@@ -24,6 +24,7 @@ import {
   ChevronRight, ChevronLeft, Clock, Award, TrendingUp, AlertCircle,
   CheckCircle2, XCircle, Bot, Send, Lightbulb, FileText, Calendar,
   Bell, Mail, LayoutDashboard, Users, Library, ShieldCheck, Download,
+  Database, Mic, Crown,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -91,10 +92,16 @@ export function AppHeader() {
               </>
             )}
             {(user.role === 'TEACHER' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') && (
-              <NavButton icon={<BookOpen className="h-4 w-4" />} label="Cours" view="courses" active={view === 'courses'} />
+              <>
+                <NavButton icon={<BookOpen className="h-4 w-4" />} label="Cours" view="courses" active={view === 'courses'} />
+                <NavButton icon={<Database className="h-4 w-4" />} label="RAG" view="rag_admin" active={view === 'rag_admin'} />
+              </>
             )}
             {user.role === 'STUDENT' && (
-              <NavButton icon={<Brain className="h-4 w-4" />} label="Philosophie" view="philosophy_academy" active={view === 'philosophy_academy'} />
+              <>
+                <NavButton icon={<Mic className="h-4 w-4" />} label="Voix" view="voice_demo" active={view === 'voice_demo'} />
+                <NavButton icon={<Crown className="h-4 w-4" />} label="Premium" view="pricing" active={view === 'pricing'} />
+              </>
             )}
           </nav>
         )}
@@ -220,6 +227,10 @@ export function HomePage() {
           <Button size="lg" variant="ghost" onClick={() => navigate('install')}>
             <Download className="h-4 w-4 mr-2" />
             Installer l'app
+          </Button>
+          <Button size="lg" variant="ghost" onClick={() => navigate('pricing')}>
+            <Crown className="h-4 w-4 mr-2" />
+            Tarifs
           </Button>
         </div>
       </section>

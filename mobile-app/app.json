@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "École Haïtienne IA",
+    "slug": "ecole-haitienne-ia",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "ecoleia",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#059669"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ht.ecole.ia",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Nous utilisons le micro pour les fonctionnalités vocales (questions orales au professeur IA, dictées)."
+      }
+    },
+    "android": {
+      "package": "ht.ecole.ia",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#059669"
+      },
+      "permissions": ["RECORD_AUDIO"]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-speech",
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Pour permettre les questions vocales au professeur IA."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "your-eas-project-id"
+      }
+    }
+  }
+}

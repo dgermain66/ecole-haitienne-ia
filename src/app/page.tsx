@@ -10,6 +10,9 @@ import {
 import {
   ParentDashboard, TeacherDashboard, AdminDashboard, BulletinView, InstallView,
 } from '@/components/role-views'
+import {
+  RagAdminView, PricingView, VoiceDemoView,
+} from '@/components/advanced-views'
 
 export default function Home() {
   const { user, view, setUser } = useAppStore()
@@ -22,7 +25,6 @@ export default function Home() {
 
   useEffect(() => {
     if (user && (view === 'login' || view === 'register')) {
-      // Redirect based on role
       const role = user.role
       const targetView = role === 'PARENT' ? 'parent_dashboard' :
                          role === 'TEACHER' ? 'teacher_dashboard' :
@@ -33,67 +35,33 @@ export default function Home() {
   }, [user, view])
 
   // Public views (no auth needed)
-  if (view === 'home') {
-    return <Shell><HomePage /></Shell>
-  }
-  if (view === 'login') {
-    return <Shell><LoginPage /></Shell>
-  }
-  if (view === 'register') {
-    return <Shell><RegisterPage /></Shell>
-  }
-  if (view === 'philosophy_academy') {
-    return <Shell><PhilosophyAcademyView /></Shell>
-  }
-  if (view === 'courses') {
-    return <Shell><CoursesView /></Shell>
-  }
-  if (view === 'placement_test') {
-    return <Shell><PlacementTestView /></Shell>
-  }
-  if (view === 'install') {
-    return <Shell><InstallView /></Shell>
-  }
+  if (view === 'home') return <Shell><HomePage /></Shell>
+  if (view === 'login') return <Shell><LoginPage /></Shell>
+  if (view === 'register') return <Shell><RegisterPage /></Shell>
+  if (view === 'philosophy_academy') return <Shell><PhilosophyAcademyView /></Shell>
+  if (view === 'courses') return <Shell><CoursesView /></Shell>
+  if (view === 'placement_test') return <Shell><PlacementTestView /></Shell>
+  if (view === 'install') return <Shell><InstallView /></Shell>
+  if (view === 'pricing') return <Shell><PricingView /></Shell>
+  if (view === 'voice_demo') return <Shell><VoiceDemoView /></Shell>
 
   // Authenticated views
-  if (!user) {
-    return <Shell><LoginPage /></Shell>
-  }
+  if (!user) return <Shell><LoginPage /></Shell>
 
   let content: React.ReactNode = null
   switch (view) {
-    case 'student_dashboard':
-      content = <StudentDashboard />
-      break
-    case 'parent_dashboard':
-      content = <ParentDashboard />
-      break
-    case 'teacher_dashboard':
-      content = <TeacherDashboard />
-      break
-    case 'admin_dashboard':
-      content = <AdminDashboard />
-      break
-    case 'lesson_view':
-      content = <LessonView />
-      break
-    case 'ai_tutor':
-      content = <AITutorView />
-      break
-    case 'exam_list':
-      content = <ExamListView />
-      break
-    case 'exam_view':
-      content = <ExamView />
-      break
-    case 'bulletin':
-      content = <BulletinView />
-      break
-    case 'profile':
-      content = <ProfileView />
-      break
-    default:
-      content = <StudentDashboard />
+    case 'student_dashboard': content = <StudentDashboard />; break
+    case 'parent_dashboard': content = <ParentDashboard />; break
+    case 'teacher_dashboard': content = <TeacherDashboard />; break
+    case 'admin_dashboard': content = <AdminDashboard />; break
+    case 'rag_admin': content = <RagAdminView />; break
+    case 'lesson_view': content = <LessonView />; break
+    case 'ai_tutor': content = <AITutorView />; break
+    case 'exam_list': content = <ExamListView />; break
+    case 'exam_view': content = <ExamView />; break
+    case 'bulletin': content = <BulletinView />; break
+    case 'profile': content = <ProfileView />; break
+    default: content = <StudentDashboard />
   }
 
   return <Shell>{content}</Shell>

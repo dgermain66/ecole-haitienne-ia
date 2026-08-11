@@ -198,6 +198,7 @@ export async function chatWithAITeacher({
     lessonTitle?: string
     mode?: 'tutor' | 'strict' | 'practice'
     lang?: string
+    ragContext?: string
   }
 }): Promise<{ content: string; usage?: number }> {
   const promptConfig = AI_TEACHER_PROMPTS[teacherCode]
@@ -217,6 +218,11 @@ export async function chatWithAITeacher({
 - Langue préférée : ${studentContext.lang || 'fr'}`
   }
 
+  // Ajouter le contexte RAG si disponible
+  if (studentContext?.ragContext) {
+    systemPrompt += `\n\n${studentContext.ragContext}`
+  }
+
   const allMessages: ChatMessage[] = [
     { role: 'system', content: systemPrompt },
     ...messages,
@@ -233,7 +239,6 @@ export async function chatWithAITeacher({
     return { content, usage: response.usage?.total_tokens }
   } catch (error) {
     console.error('[AI Teacher] Erreur LLM:', error)
-    // Fallback réponse gracieuse
     return {
       content: "Mwen dezole, gen yon pwoblèm teknik kounye a. Eseye ankò nan yon ti minit.",
       usage: 0,

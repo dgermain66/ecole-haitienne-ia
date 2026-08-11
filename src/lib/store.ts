@@ -28,6 +28,9 @@ export type ViewKey =
   | 'profile'
   | 'settings'
   | 'install'
+  | 'rag_admin'
+  | 'pricing'
+  | 'voice_demo'
 
 export interface SessionUser {
   id: string
