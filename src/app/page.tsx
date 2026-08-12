@@ -16,6 +16,11 @@ import {
 import {
   PushSettingsView, ProctoredExamView, RagPdfUploadTab,
 } from '@/components/phase4-views'
+import {
+  AnnouncementsView, HomeworkView, ScheduleView, CalendarView,
+  LibraryView, DisciplineView, NotificationsCenterView, HelpView,
+  SearchView, ClassesView, GradesView, AttendanceView,
+} from '@/components/school-views'
 
 export default function Home() {
   const { user, view, setUser } = useAppStore()
@@ -47,6 +52,9 @@ export default function Home() {
   if (view === 'install') return <Shell><InstallView /></Shell>
   if (view === 'pricing') return <Shell><PricingView /></Shell>
   if (view === 'voice_demo') return <Shell><VoiceDemoView /></Shell>
+  if (view === 'library') return <Shell><LibraryView /></Shell>
+  if (view === 'help') return <Shell><HelpView /></Shell>
+  if (view === 'search') return <Shell><SearchView /></Shell>
 
   // Authenticated views
   if (!user) return <Shell><LoginPage /></Shell>
@@ -66,6 +74,15 @@ export default function Home() {
     case 'bulletin': content = <BulletinView />; break
     case 'profile': content = <ProfileView />; break
     case 'push_settings': content = <PushSettingsView />; break
+    case 'announcements': content = <AnnouncementsView />; break
+    case 'homework': content = <HomeworkView />; break
+    case 'schedule': content = <ScheduleView />; break
+    case 'calendar': content = <CalendarView />; break
+    case 'discipline': content = <DisciplineView />; break
+    case 'notifications_center': content = <NotificationsCenterView />; break
+    case 'classes': content = <ClassesView />; break
+    case 'grades': content = <GradesView />; break
+    case 'attendance': content = <AttendanceView />; break
     default: content = <StudentDashboard />
   }
 

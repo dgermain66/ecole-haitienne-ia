@@ -45,13 +45,15 @@ model User {
   auditLogs     AuditLog[]
   activityLogs  ActivityLog[]
   
-  // Relations paiement + voix + push + proctoring
+  // Relations paiement + voix + push + proctoring + annonces + discipline
   subscriptions   Subscription[]
   payments        Payment[]
   voiceSessions   VoiceSession[]
   pushSubs        PushSubscription[]
   proctorSessions ProctorSession[]
   paymentLogs     PaymentLog[]
+  announcements   Announcement[]
+  disciplineRecords DisciplineRecord[]
 
   @@index([role, status])
 }
@@ -103,6 +105,8 @@ model Student {
   bulletins       Bulletin[]
   aiTutorSessionsCount Int @default(0)
   quizAttempts    QuizAttempt[]
+  homeworkSubmissions HomeworkSubmission[]
+  disciplineRecords DisciplineRecord[]
 
   @@index([schoolId, classId])
 }
@@ -130,6 +134,8 @@ model Teacher {
   assignments TeacherAssignment[]
   coursesAuthored Lesson[]
   questionsValidated Question[] @relation("TeacherValidatedQuestions")
+  homeworkGiven Homework[]
+  scheduleEntries ScheduleEntry[]
 
   @@index([userId])
 }
@@ -192,6 +198,7 @@ model Level {
   classes   Class[]
   curriculums Curriculum[]
   exams     Exam[]
+  homeworks Homework[]
 }
 
 model Subject {
@@ -208,6 +215,9 @@ model Subject {
   questions    Question[]
   exams        Exam[]
   grades       Grade[]
+  homeworks   Homework[]
+  scheduleEntries ScheduleEntry[]
+  libraryResources LibraryResource[]
   aiTeacherId  String?  @unique
   aiTeacher    AITeacher? @relation("SubjectAITeacher", fields: [aiTeacherId], references: [id])
   assignments TeacherAssignment[]
@@ -226,6 +236,8 @@ model Class {
   students       Student[]
   teachers       TeacherAssignment[]
   examSchedules  ExamSchedule[]
+  homeworks      Homework[]
+  scheduleEntries ScheduleEntry[]
 }
 
 // ===================================================================
@@ -1068,4 +1080,252 @@ model PaymentLog {
   @@index([paymentId])
   @@index([provider, event])
   @@index([userId])
+}
+
+// ===================================================================
+// 21. ANNONCES & NEWS — Communication école
+// ===================================================================
+
+model Announcement {
+  id          String   @id @default(cuid())
+  schoolId    String?
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  
+  title       String
+  content     String
+  category    String   @default("general") // general, urgent, event, holiday, exam, payment
+  audience    String   @default("all") // all, students, parents, teachers, admins
+  classId     String?  // si ciblé à une classe
+  levelCode   String?
+  
+  priority    String   @default("normal") // low, normal, high, urgent
+  isPinned    Boolean  @default(false)
+  isPublic    Boolean  @default(false) // visible sans connexion ?
+  
+  attachments String   @default("[]") // JSON array of URLs
+  imageUrls   String   @default("[]")
+  
+  publishAt   DateTime @default(now())
+  expiresAt   DateTime?
+  
+  readBy      String   @default("[]") // JSON array of userIds
+  status      String   @default("published") // draft, published, archived
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([schoolId, status, publishAt])
+  @@index([audience])
+}
+
+// ===================================================================
+// 22. DEVOIRS — Homework & Assignments
+// ===================================================================
+
+model Homework {
+  id          String   @id @default(cuid())
+  teacherId   String?
+  teacher     Teacher? @relation(fields: [teacherId], references: [id])
+  classId     String?
+  class       Class?   @relation(fields: [classId], references: [id])
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  levelId     String?
+  level       Level?   @relation(fields: [levelId], references: [id])
+  
+  title       String
+  description String
+  instructions String?
+  
+  type        String   @default("homework") // homework, project, reading, exercise, essay
+  difficulty  String   @default("normal") // easy, normal, hard
+  
+  assignedAt  DateTime @default(now())
+  dueAt      DateTime
+  
+  estimatedMinutes Int?
+  attachments String   @default("[]") // URLs
+  links      String   @default("[]") // external links
+  
+  // Submission settings
+  allowFileSubmission Boolean @default(true)
+  allowTextSubmission Boolean @default(true)
+  latePenalty Float?   // % par jour de retard
+  
+  status      String   @default("active") // active, closed, graded
+  createdAt   DateTime @default(now())
+  
+  submissions HomeworkSubmission[]
+  
+  @@index([classId, dueAt])
+  @@index([subjectId, status])
+}
+
+model HomeworkSubmission {
+  id          String   @id @default(cuid())
+  homeworkId  String
+  homework    Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  textContent String?
+  fileUrls    String   @default("[]")
+  
+  submittedAt DateTime @default(now())
+  isLate      Boolean  @default(false)
+  
+  // Évaluation
+  grade       Float?   // /20
+  feedback    String?
+  gradedById  String?
+  gradedAt    DateTime?
+  
+  status      String   @default("submitted") // submitted, graded, returned, redo
+  
+  @@unique([homeworkId, studentId])
+  @@index([homeworkId, status])
+}
+
+// ===================================================================
+// 23. EMPLOI DU TEMPS — Schedule
+// ===================================================================
+
+model ScheduleEntry {
+  id          String   @id @default(cuid())
+  classId     String?
+  class       Class?   @relation(fields: [classId], references: [id])
+  teacherId   String?
+  teacher     Teacher? @relation(fields: [teacherId], references: [id])
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  
+  dayOfWeek   Int      // 0 = dimanche, 1 = lundi, ..., 6 = samedi
+  startTime   String   // "08:00"
+  endTime     String   // "09:30"
+  
+  room        String?  // salle de classe
+  schoolYear  String?
+  
+  // Type de séance
+  type        String   @default("course") // course, lab, exam, study, sport, break
+  
+  // Récurrence
+  recurrence  String   @default("weekly") // weekly, biweekly, monthly, once
+  
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  
+  @@index([classId, dayOfWeek])
+  @@index([teacherId, dayOfWeek])
+}
+
+// ===================================================================
+// 24. CALENDRIER SCOLAIRE — Events
+// ===================================================================
+
+model CalendarEvent {
+  id          String   @id @default(cuid())
+  schoolId    String?
+  authorId    String?
+  
+  title       String
+  description String?
+  location    String?
+  
+  startDate   DateTime
+  endDate     DateTime?
+  allDay      Boolean  @default(false)
+  
+  type        String   @default("event") // event, holiday, exam, meeting, holiday, trip
+  audience    String   @default("all") // all, students, parents, teachers, class:xxx
+  classId     String?
+  
+  color       String   @default("#059669")
+  isPublic    Boolean  @default(false)
+  
+  createdAt   DateTime @default(now())
+  
+  @@index([startDate])
+  @@index([audience])
+}
+
+// ===================================================================
+// 25. DISCIPLINE & COMPORTEMENT
+// ===================================================================
+
+model DisciplineRecord {
+  id          String   @id @default(cuid())
+  studentId   String
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  recordedById String
+  recordedBy  User     @relation(fields: [recordedById], references: [id])
+  
+  type        String   // warning, praise, incident, sanction, reward
+  category    String   // behavior, attendance, academic, respect, other
+  
+  title       String
+  description String
+  
+  severity    String   @default("low") // low, medium, high
+  
+  date        DateTime @default(now())
+  
+  // Sanctions éventuelles
+  sanction    String?  // retenue, exclusion, etc.
+  sanctionDuration String?
+  
+  // Suivi
+  isResolved  Boolean  @default(false)
+  resolvedAt  DateTime?
+  resolutionNotes String?
+  
+  attachments String   @default("[]")
+  
+  createdAt   DateTime @default(now())
+  
+  @@index([studentId, type])
+}
+
+// ===================================================================
+// 26. BIBLIOTHÈQUE — Ressources pédagogiques
+// ===================================================================
+
+model LibraryResource {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  
+  type        String   // book, video, article, document, link, image, audio
+  url         String   // URL externe ou chemin local
+  
+  author      String?
+  publisher   String?
+  year        String?
+  language    String   @default("fr")
+  
+  // Classification
+  subjectId   String?
+  subject     Subject? @relation(fields: [subjectId], references: [id])
+  levelCode   String?
+  
+  // Tags
+  tags        String   @default("[]") // JSON
+  
+  // Stats
+  views       Int      @default(0)
+  downloads   Int      @default(0)
+  
+  // Visibility
+  isPublic    Boolean  @default(true)
+  requiresAuth Boolean @default(true)
+  
+  // Thumbnail
+  thumbnailUrl String?
+  
+  uploadedById String?
+  uploadedAt  DateTime @default(now())
+  
+  @@index([subjectId, levelCode])
+  @@index([type])
 }

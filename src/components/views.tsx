@@ -18,13 +18,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
 import {
   GraduationCap, BookOpen, Brain, MessageSquare, PenLine,
   Home as HomeIcon, LogOut, Settings, User as UserIcon, Trophy,
   ChevronRight, ChevronLeft, Clock, Award, TrendingUp, AlertCircle,
   CheckCircle2, XCircle, Bot, Send, Lightbulb, FileText, Calendar,
   Bell, Mail, LayoutDashboard, Users, Library, ShieldCheck, Download,
-  Database, Mic, Crown, BellRing, ShieldAlert,
+  Database, Mic, Crown, BellRing, ShieldAlert, Megaphone, BookMarked,
+  Library as LibraryIcon, Search, HelpCircle, School, CalendarDays,
+  MoreVertical, ListChecks, ClipboardList,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -81,29 +84,119 @@ export function AppHeader() {
         </button>
 
         {user && (
-          <nav className="ml-6 hidden md:flex items-center gap-1">
+          <nav className="ml-4 hidden md:flex items-center gap-1 flex-1">
             <NavButton icon={<LayoutDashboard className="h-4 w-4" />} label={t(lang, 'nav.dashboard')} view={dashboardView} active={view === dashboardView} />
+            <NavButton icon={<BookOpen className="h-4 w-4" />} label={t(lang, 'nav.courses')} view="courses" active={view === 'courses'} />
             {user.role === 'STUDENT' && (
               <>
-                <NavButton icon={<BookOpen className="h-4 w-4" />} label={t(lang, 'nav.courses')} view="courses" active={view === 'courses'} />
-                <NavButton icon={<Bot className="h-4 w-4" />} label={t(lang, 'nav.ai_tutor')} view="ai_tutor" active={view === 'ai_tutor'} />
-                <NavButton icon={<FileText className="h-4 w-4" />} label={t(lang, 'nav.exams')} view="exam_list" active={view === 'exam_list'} />
-                <NavButton icon={<Brain className="h-4 w-4" />} label={t(lang, 'nav.philosophy')} view="philosophy_academy" active={view === 'philosophy_academy'} />
+                <NavButton icon={<Bot className="h-4 w-4" />} label="Prof IA" view="ai_tutor" active={view === 'ai_tutor'} />
+                <NavButton icon={<FileText className="h-4 w-4" />} label="Examens" view="exam_list" active={view === 'exam_list'} />
+                <NavButton icon={<Brain className="h-4 w-4" />} label="Philo" view="philosophy_academy" active={view === 'philosophy_academy'} />
               </>
             )}
             {(user.role === 'TEACHER' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') && (
-              <>
-                <NavButton icon={<BookOpen className="h-4 w-4" />} label="Cours" view="courses" active={view === 'courses'} />
-                <NavButton icon={<Database className="h-4 w-4" />} label="RAG" view="rag_admin" active={view === 'rag_admin'} />
-              </>
+              <NavButton icon={<Database className="h-4 w-4" />} label="RAG" view="rag_admin" active={view === 'rag_admin'} />
             )}
-            {user.role === 'STUDENT' && (
-              <>
-                <NavButton icon={<Mic className="h-4 w-4" />} label="Voix" view="voice_demo" active={view === 'voice_demo'} />
-                <NavButton icon={<Crown className="h-4 w-4" />} label="Premium" view="pricing" active={view === 'pricing'} />
-                <NavButton icon={<BellRing className="h-4 w-4" />} label="Notif" view="push_settings" active={view === 'push_settings'} />
-              </>
-            )}
+
+            {/* Search */}
+            <NavButton icon={<Search className="h-4 w-4" />} label="" view="search" active={view === 'search'} />
+
+            {/* More menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="flex items-center gap-1 px-3 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+                  <MoreVertical className="h-4 w-4" />
+                  <span className="hidden lg:inline">Plus</span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64">
+                <DropdownMenuLabel>École</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => navigate('announcements')}>
+                  <Megaphone className="h-4 w-4 mr-2" /> Annonces
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('homework')}>
+                  <BookMarked className="h-4 w-4 mr-2" /> Devoirs
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('schedule')}>
+                  <Calendar className="h-4 w-4 mr-2" /> Emploi du temps
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('calendar')}>
+                  <CalendarDays className="h-4 w-4 mr-2" /> Calendrier
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('library')}>
+                  <Library className="h-4 w-4 mr-2" /> Bibliothèque
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('notifications_center')}>
+                  <BellRing className="h-4 w-4 mr-2" /> Notifications
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {user.role === 'STUDENT' && (
+                  <>
+                    <DropdownMenuLabel>Élève</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => navigate('grades')}>
+                      <Award className="h-4 w-4 mr-2" /> Notes
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('attendance')}>
+                      <Users className="h-4 w-4 mr-2" /> Présences
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('bulletin')}>
+                      <ClipboardList className="h-4 w-4 mr-2" /> Bulletin
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('discipline')}>
+                      <ShieldAlert className="h-4 w-4 mr-2" /> Discipline
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => navigate('voice_demo')}>
+                      <Mic className="h-4 w-4 mr-2" /> IA Vocale
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('pricing')}>
+                      <Crown className="h-4 w-4 mr-2" /> Premium
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('push_settings')}>
+                      <BellRing className="h-4 w-4 mr-2" /> Notifications Push
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {(user.role === 'PARENT') && (
+                  <>
+                    <DropdownMenuLabel>Parent</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => navigate('grades')}>
+                      <Award className="h-4 w-4 mr-2" /> Notes des enfants
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('attendance')}>
+                      <Users className="h-4 w-4 mr-2" /> Présences
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('discipline')}>
+                      <ShieldAlert className="h-4 w-4 mr-2" /> Discipline
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {(user.role === 'TEACHER' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') && (
+                  <>
+                    <DropdownMenuLabel>Enseignant / Admin</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => navigate('grades')}>
+                      <Award className="h-4 w-4 mr-2" /> Saisir notes
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('attendance')}>
+                      <ListChecks className="h-4 w-4 mr-2" /> Faire l'appel
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('classes')}>
+                      <School className="h-4 w-4 mr-2" /> Classes
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('discipline')}>
+                      <ShieldAlert className="h-4 w-4 mr-2" /> Discipline
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigate('install')}>
+                  <Download className="h-4 w-4 mr-2" /> Installer l'app
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('help')}>
+                  <HelpCircle className="h-4 w-4 mr-2" /> Aide & FAQ
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </nav>
         )}
 

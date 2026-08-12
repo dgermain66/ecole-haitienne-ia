@@ -33,6 +33,18 @@ export type ViewKey =
   | 'voice_demo'
   | 'push_settings'
   | 'proctored_exam'
+  | 'announcements'
+  | 'homework'
+  | 'schedule'
+  | 'calendar'
+  | 'library'
+  | 'discipline'
+  | 'notifications_center'
+  | 'help'
+  | 'search'
+  | 'classes'
+  | 'grades'
+  | 'attendance'
 
 export interface SessionUser {
   id: string
