@@ -54,6 +54,8 @@ model User {
   paymentLogs     PaymentLog[]
   announcements   Announcement[]
   disciplineRecords DisciplineRecord[]
+  demoCodesGenerated DemoAccessCode[] @relation("DemoCodeGeneratedBy")
+  demoCodesUsed   DemoAccessCode[] @relation("DemoCodeUsedBy")
 
   @@index([role, status])
 }
@@ -1328,4 +1330,54 @@ model LibraryResource {
   
   @@index([subjectId, levelCode])
   @@index([type])
+}
+
+// ===================================================================
+// 27. CODES D'ACCÈS DÉMO — Temporary access codes (1 week)
+// ===================================================================
+// Workflow :
+// 1. Un utilisateur appelle le 509 3994-7674
+// 2. L'admin génère un code unique lié au numéro de téléphone de l'appelant
+// 3. L'utilisateur entre le code sur la page de démo
+// 4. Le code est valide 7 jours
+// 5. Après 7 jours, l'utilisateur doit souscrire à un plan payant
+// 6. Le code ne peut être utilisé qu'une seule fois par numéro de téléphone
+// ===================================================================
+
+model DemoAccessCode {
+  id              String    @id @default(cuid())
+  code            String    @unique // 8-character alphanumeric code
+  
+  // Qui a demandé le code (numéro de téléphone fourni par l'appelant)
+  phoneNumber     String    // numéro de l'appelant (ex: +50937001234)
+  callerName      String?   // nom de l'appelant (optionnel)
+  
+  // Gestion
+  generatedById   String    // admin qui a généré le code
+  generatedBy     User      @relation("DemoCodeGeneratedBy", fields: [generatedById], references: [id])
+  generatedAt     DateTime  @default(now())
+  
+  // Période de validité
+  expiresAt       DateTime  // generatedAt + 7 jours
+  
+  // Utilisation (une seule fois)
+  usedById        String?   // user qui a utilisé le code
+  usedBy          User?     @relation("DemoCodeUsedBy", fields: [usedById], references: [id])
+  usedAt          DateTime?
+  deviceFingerprint String? // empreinte du device (anti-réutilisation)
+  ipAddress       String?   // IP au moment de l'utilisation
+  
+  // Statut
+  status          String    @default("active") // active, used, expired, revoked
+  notes           String?   // notes admin
+  
+  // Après expiration, l'utilisateur doit payer
+  convertedToPaid Boolean    @default(false) // true si l'utilisateur a acheté un plan
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@index([phoneNumber])
+  @@index([status, expiresAt])
+  @@index([generatedById])
 }

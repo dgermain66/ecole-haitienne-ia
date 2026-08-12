@@ -3490,3 +3490,125 @@ Liv sa a se yon dokiman ofisyèl Ekòl Ayisyèn IA. Tout dwèt rezève.
 ---
 
 *Fin du livre — Fen liv la*
+
+---
+
+## 41. Codes d'accès démo (7 jours)
+
+### Comment ça marche
+
+L'École Haïtienne IA propose un système de **codes d'accès temporaires** pour permettre aux utilisateurs de tester la plateforme gratuitement pendant 7 jours.
+
+### Étape 1 : Appeler
+
+Appelez le **509 3994-7674** pour obtenir votre code d'accès.
+
+L'administrateur vous demandera :
+- Votre numéro de téléphone
+- Votre nom (optionnel)
+
+### Étape 2 : Recevoir le code
+
+L'administrateur génère un code unique à 8 caractères (ex: `ABCD1234`) lié à votre numéro de téléphone. Il vous communique ce code par téléphone.
+
+### Étape 3 : Créer un compte
+
+1. Allez sur la plateforme
+2. Cliquez sur **"Essayer la démo"**
+3. Cliquez sur **"Créer un compte"** (si vous n'en avez pas)
+4. Remplissez le formulaire (prénom, nom, email, mot de passe, rôle = Élève)
+
+### Étape 4 : Entrer le code
+
+1. Revenez sur la page **"Essayer la démo"**
+2. Entrez votre code à 8 caractères dans le champ
+3. Cliquez sur **"Vérifier"** — le système confirme que le code est valide
+4. Cliquez sur **"Activer l'accès"**
+5. Vous êtes redirigé vers votre tableau de bord
+
+### Pendant les 7 jours
+
+Vous avez accès à :
+- ✅ Tous les cours (1re AF à NS4/Philosophie)
+- ✅ Professeurs IA (5 questions par jour)
+- ✅ Examens blancs (2 par jour)
+- ✅ Bibliothèque de ressources
+- ✅ Mode hors ligne (PWA)
+- ✅ IA vocale (lecture des réponses)
+
+### Après les 7 jours
+
+Votre accès se termine automatiquement. Pour continuer :
+1. Allez sur **"Premium"** (ou "Tarifs")
+2. Choisissez un plan :
+   - Élève Premium : 500 HTG/mois
+   - Premium Annuel : 5000 HTG/an (2 mois offerts)
+3. Payez via NatCash, Stripe, ou autre
+
+### Règles anti-abus
+
+- **Un code = une seule utilisation** : un code déjà utilisé ne peut plus servir
+- **Un numéro = un code tous les 30 jours** : vous devez attendre 30 jours avant de demander un nouveau code démo
+- **Pas de double code** : si vous avez déjà un code actif, vous ne pouvez pas en générer un autre
+- **Le code expire automatiquement** après 7 jours
+
+### Pour les administrateurs
+
+#### Générer un code
+
+1. Connectez-vous en tant qu'admin
+2. Menu **"Plus"** → **"Gestion codes démo"**
+3. Cliquez sur **"Générer un code"**
+4. Entrez le numéro de téléphone de l'appelant
+5. Cliquez sur **"Générer le code"**
+6. Le code apparaît — communiquez-le à l'appelant
+
+#### Suivre les codes
+
+- **Statistiques** : total, actifs, utilisés, expirés, révoqués, convertis en payant
+- **Tableau** : tous les codes avec statut, date, utilisateur
+- **Filtres** : par statut
+- **Révocation** : vous pouvez révoquer un code à tout moment
+
+### FAQ codes démo
+
+**Q : Puis-je prolonger mon accès démo ?**
+R : Non, mais vous pouvez souscrire à un plan payant pour continuer.
+
+**Q : Mon code ne fonctionne pas, que faire ?**
+R : Vérifiez que vous avez bien saisi les 8 caractères. Si le problème persiste, appelez à nouveau le 509 3994-7674.
+
+**Q : Puis-je partager mon code avec un ami ?**
+R : Non, le code est lié à votre numéro de téléphone et ne peut être utilisé qu'une seule fois.
+
+**Q : Que se passe-t-il si je n'utilise pas mon code ?**
+R : Le code expire automatiquement après 7 jours, même si vous ne l'avez pas utilisé.
+
+---
+
+## 42. Déploiement cloud (Vercel + Supabase)
+
+### Pour déployer en ligne
+
+L'application peut être déployée sur le cloud pour un accès 24/7 depuis n'importe quel appareil.
+
+### Étapes principales
+
+1. **Mettre le code sur GitHub**
+2. **Créer une base Supabase** (PostgreSQL gratuit, 500 Mo)
+3. **Modifier le schéma Prisma** : `provider = "postgresql"`
+4. **Déployer sur Vercel** (gratuit, 100 GB trafic/mois)
+5. **Configurer les variables** d'environnement (DATABASE_URL, JWT_SECRET, etc.)
+6. **Tester** l'application en ligne
+
+### Capacité
+
+- ~5 000 utilisateurs sur le plan gratuit
+- ~50 000 utilisateurs sur les plans Pro (~$45/mois)
+
+### Voir le guide complet
+
+Un guide détaillé est disponible dans le fichier **`DEPLOIEMENT.md`** (ou `DEPLOIEMENT_CLOUD.md` dans le dossier download).
+
+---
+

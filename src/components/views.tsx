@@ -27,7 +27,7 @@ import {
   Bell, Mail, LayoutDashboard, Users, Library, ShieldCheck, Download,
   Database, Mic, Crown, BellRing, ShieldAlert, Megaphone, BookMarked,
   Library as LibraryIcon, Search, HelpCircle, School, CalendarDays,
-  MoreVertical, ListChecks, ClipboardList,
+  MoreVertical, ListChecks, ClipboardList, Sparkles, Phone, Key,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -189,6 +189,14 @@ export function AppHeader() {
                   </>
                 )}
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigate('demo_access')}>
+                  <Sparkles className="h-4 w-4 mr-2" /> Accès démo (7 jours)
+                </DropdownMenuItem>
+                {(user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.role === 'DIRECTOR') && (
+                  <DropdownMenuItem onClick={() => navigate('demo_admin')}>
+                    <Key className="h-4 w-4 mr-2" /> Gestion codes démo
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={() => navigate('install')}>
                   <Download className="h-4 w-4 mr-2" /> Installer l'app
                 </DropdownMenuItem>
@@ -325,6 +333,10 @@ export function HomePage() {
           <Button size="lg" variant="ghost" onClick={() => navigate('pricing')}>
             <Crown className="h-4 w-4 mr-2" />
             Tarifs
+          </Button>
+          <Button size="lg" variant="ghost" onClick={() => navigate('demo_access')}>
+            <Sparkles className="h-4 w-4 mr-2" />
+            Essayer la démo
           </Button>
         </div>
       </section>

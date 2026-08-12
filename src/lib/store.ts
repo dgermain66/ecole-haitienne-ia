@@ -45,6 +45,8 @@ export type ViewKey =
   | 'classes'
   | 'grades'
   | 'attendance'
+  | 'demo_access'
+  | 'demo_admin'
 
 export interface SessionUser {
   id: string

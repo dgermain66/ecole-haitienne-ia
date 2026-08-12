@@ -21,6 +21,9 @@ import {
   LibraryView, DisciplineView, NotificationsCenterView, HelpView,
   SearchView, ClassesView, GradesView, AttendanceView,
 } from '@/components/school-views'
+import {
+  DemoAccessView, DemoAdminView,
+} from '@/components/demo-views'
 
 export default function Home() {
   const { user, view, setUser } = useAppStore()
@@ -55,6 +58,8 @@ export default function Home() {
   if (view === 'library') return <Shell><LibraryView /></Shell>
   if (view === 'help') return <Shell><HelpView /></Shell>
   if (view === 'search') return <Shell><SearchView /></Shell>
+  if (view === 'demo_access') return <Shell><DemoAccessView /></Shell>
+  if (view === 'demo_admin') return <Shell><DemoAdminView /></Shell>
 
   // Authenticated views
   if (!user) return <Shell><LoginPage /></Shell>
