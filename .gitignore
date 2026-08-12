@@ -31,7 +31,10 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-.env*
+.env
+.env.local
+.env.*.local
+!.env.example
 
 # vercel
 .vercel
@@ -52,3 +55,29 @@ prompt
 server.log
 # Skills directory
 /skills/
+# Secrets - NEVER push these to GitHub
+.env
+.env.local
+.env.*.local
+
+# Database files
+db/
+*.db
+*.db-journal
+
+# Uploads (user-uploaded files)
+public/uploads/
+
+# Build artifacts
+/tmp/
+
+# Agent browser
+.agent-browser/
+
+# Logs
+*.log
+dev.log
+
+# OS files
+.DS_Store
+Thumbs.db
